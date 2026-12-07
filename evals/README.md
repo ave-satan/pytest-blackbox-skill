@@ -22,3 +22,12 @@ python scripts/run_evals.py
 
 The runner uses only the bundled fallback checker and the standard library. It
 does not install dependencies or execute the fixture project's application.
+Use `python scripts/run_evals.py --mode enhanced` from an already prepared
+enhanced-toolchain environment to check equivalent diagnostics and scoped
+output. Fixture copies are temporary; the project snapshots are never modified.
+
+Layout regressions cover canonical/invalid standard surface names, flat health
+probes, preserved and unconfigured policies, scoped output, and support-only
+negative cases, including naming overrides and collection opt-outs. These
+checks do not prove that a canonical directory actually
+owns the right public entrypoint; evaluate that through the layout-role pass.

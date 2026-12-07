@@ -27,7 +27,7 @@ Do not model transports, queues, topics, streams, deliveries, or emitted message
 
 ## Repository interfaces
 
-Group by the state being mutated or observed: model/table, aggregate root, cache namespace, object resource type, or another coherent ownership boundary. A helper belongs to the repository that owns its target state; never place it in a neighboring repository merely because that repository can discover a foreign key or identifier. Implement only operations tests need, using canonical names:
+Group by the state being mutated or observed: model/table, aggregate root, cache namespace, object resource type, or another coherent ownership boundary. This does not mandate a repository per table: one domain repository may own several tables when they implement one coherent resource or aggregate. A catch-all `Storage` combining unrelated domain state obscures ownership and result/cardinality contracts; split or narrow it by the actual operations and consumers, not by mechanically renaming it or adding empty repository layers. A helper belongs to the repository that owns its target state; never place it in a neighboring repository merely because that repository can discover a foreign key or identifier. Implement only operations tests need, using canonical names:
 
 - `create(**overrides)`;
 - optional `create_many(amount, **overrides)`;
@@ -58,7 +58,7 @@ await user_repository.create_admin()
 await order_repository.create_pending()
 ```
 
-Do not write raw discriminator calls such as `create(media_type="avatar")` or `create(status="pending")` in tests. Each semantic method delegates to `create`, calculates fresh execution-time defaults, and applies defining fields last so `**overrides` cannot contradict its name. Use base `create(...)` explicitly for an intentionally nonstandard/contradictory edge state.
+Do not write raw discriminator calls such as `create(media_type="avatar")` or `create(status="pending")` in tests. Each semantic method delegates to `create`, calculates fresh execution-time defaults, and applies defining fields last so `**overrides` cannot contradict its name. Repeated setup of the same recognized kind/status combination is evidence of a missing semantic constructor, including on aggregates; name its coherent domain state rather than every possible field combination or the calling test. Keep canonical CRUD available and add only capabilities the cases need. Use base `create(...)` explicitly for an intentionally nonstandard/contradictory edge state.
 
 Apply the same owner-relative rule across CRUD: prefer `get_one`, `get_many`, `count`, `update`, and `delete` when the repository has one unambiguous owned resource. A qualifier belongs only to a genuinely different target/state/outcome, not to the repository noun repeated for readability. A method that returns raw Redis members, object keys, database references, hashes, or index entries is not a domain query merely because its name contains a user/resource noun: return a typed domain value through `get_one`/`get_many`/`count` or remove the capability when tests do not need a contractual observation.
 
@@ -95,6 +95,8 @@ When one coherent state requires coordinated work across several tables or store
 Treat one arrange/inspection operation requiring multiple repositories in the test as a missing capability. The aggregate fixture owns private clients/connections/lower-level repositories; the test receives only the aggregate public fixture for that operation. A test may still use several repositories for genuinely independent entities or observations.
 
 Aggregate `create(**overrides)` builds the minimally valid coherent aggregate across its stores. It may generate object bodies/keys, persist objects, propagate returned metadata into database rows, and return one stable domain object. Specialized constructors delegate to this base path.
+
+Accept already-known owner/resource records or stable handles when extending a prepared context. Reuse their identity rather than regenerating the baseline actor, rediscovering it through storage, or asking tests to repeat a cross-repository construction sequence. Review aggregate constructors against their callers and returned typed value: canonical creation plus semantic variants must describe the same owned aggregate, while independent entities/observations need not be forced into one repository.
 
 Do not expose one broad aggregate `exists()` when it collapses independently meaningful states. Provide one method per domain observation:
 
@@ -216,7 +218,7 @@ Matcher constructor validation compares only constraints the caller supplied. Ne
 
 ## Time-dependent artifacts
 
-Never freeze/patch time or use `freezegun`. Capture a real interval around the public operation, then retrieve the artifact through its repository:
+Never freeze/patch time or use `freezegun`. A synthetic, injected, accelerated, or manually advanced clock/calendar is the same bypass when it replaces real execution-time evidence; a supported injection seam or a typed `Clock` does not make it acceptable. Do not combine a fake application clock with real database `now()`/TTL timestamps and call the result a real-time test, or classify such a clock as an observationally neutral performance double. Capture a real interval around the public operation, then retrieve the artifact through its repository:
 
 ```python
 started_at = datetime.now(UTC)
@@ -229,6 +231,8 @@ assert started_at <= actual_created.created_at <= finished_at
 ```
 
 Capture the lower bound during arrange as close as practical to invocation and the upper bound immediately after completion, before slow inspection. Use timezone-aware values, normalize database precision only when contractual, and compare interval/order rather than exact `now()`. Do not hide the artifact read in a test-local helper.
+
+An explicit business date is different from the clock. When the supported public operation accepts a date/period/as-of input, pass that value visibly and arrange matching state through repositories; it does not replace the real clock for generated timestamps, deadlines, or TTL evidence. Trace each asserted time value to its actual source and semantics, including transaction-stable database time where relevant, rather than assuming every `now()` means invocation time. Report a missing supported boundary or incompatible contract instead of introducing a clock opt-in or unexplained interval slack.
 
 Apply the same rule to absolute expiration/deadline values and relative TTLs. For a configured duration `ttl`, an application-produced absolute expiry normally satisfies:
 

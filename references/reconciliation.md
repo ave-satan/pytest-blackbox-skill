@@ -1,8 +1,56 @@
 # Semantic reconciliation
 
-Use this protocol whenever a workflow writes, changes, repairs, reviews, or
-audits contract tests. It turns semantic completeness into explicit evidence
+Use this protocol for contract-test work. It makes semantic claims explicit
 without creating a persistent per-operation registry.
+
+## Applicability and structural preservation
+
+For new/changed behavior or expected truth, test writing, semantic repair, or a
+coverage/completeness review/audit, read and apply **every section below** within
+the selected scope. Conditional examples/dimensions apply when their contract
+exists; mark non-applicability explicitly, not by silently skipping a pass.
+
+A green, purely behavior-preserving structural repair (or review of that diff)
+uses this narrower path instead. Record its objective and green baseline, then
+verify before/after correspondence of collected cases/parameter rows and every
+assertion, including complete primary values, boundaries, and multiplicity.
+Verify the same public invocation/boundary; truthful surface/operation/category
+and case names through the [Layout-role pass](#layout-role-pass); and preserved
+support dependency direction, privacy, fixture/resource ownership, and lifecycle
+through the applicable canonical references. Run focused collection/execution
+and scoped deterministic/semantic checks as specified in [tooling.md](tooling.md).
+Review emitted semantic items for the preserved/changed responsibilities and
+report what is outside this limited verification. No artificial red is needed.
+
+This path does **not** require re-proving whole-component authority/coverage or
+an unrelated scenario/counterfactual census. It permits no new or changed
+behavior, oracle, arranged state, or application composition semantics. If any
+of those changes, switch to full scoped reconciliation for the affected
+promises, including [Scoped contract drift](#scoped-contract-drift) across their
+complete owning component; do not broaden into unrelated components.
+
+Never ignore a discovered unsupported/contradictory old expectation. Report it
+as a separate pre-existing issue, with authority/status when known, and obtain
+direction if resolving it exceeds the repair. Structural success establishes
+preservation and the named corrections only, not complete coverage or broad
+policy conformance. The repair workflow never authorizes production writes.
+
+## Requirements-first starting point
+
+For new/changed behavior or specification-only test work, begin with the
+[business-case catalog](contracts.md#requirements-first-business-cases) before
+using implementation branches as scenario candidates. Map the cases into the
+transient matrix and their owning business/dedicated categories. Inventory
+validation, access, technical errors, and other contract aspects separately;
+they do not stand in for required domain outcomes. A business rejection is
+classified by its domain rule, not its error-shaped response.
+
+When no implementation exists, use specified operation identities and planned
+test nodes rather than pretend to have registered/collected evidence. Reconcile
+them against real registrations and collected nodes as those become available.
+Keep the catalog and matrix current through implementation: a newly clarified
+promise gets an authoritative row and test before its behavior changes. Source
+presence alone never justifies a new promise or broader task scope.
 
 ## Authority boundary
 
@@ -43,8 +91,9 @@ work, but withhold a complete claim for the disputed surface.
 
 ## Transient evidence matrix
 
-Build the matrix before editing and update it after the final case set is
-known. Keep it in working notes or the task report, not project configuration.
+Build the matrix before editing, update it as authoritative cases emerge, and
+reconcile it again after the final case set is known. Keep it in working notes
+or the task report, not project configuration.
 Each row records:
 
 - stable operation/component identity;
@@ -57,6 +106,13 @@ Each row records:
 - explicitly promised absent or unchanged artifacts;
 - owning collected test node;
 - reconciliation status.
+
+Keep evidence types distinct: a collected regression case, a one-off script,
+a live acceptance observation, and a fixture prerequisite prove different
+things. A manual calendar or protocol probe does not replace a collected case
+for that contract. Record exactly which verification boundary a user narrowed;
+limiting live acceptance does not silently remove otherwise in-scope
+authoritative contracts from the automated matrix. Keep this evidence transient.
 
 The row's `covered` status is a claim about the whole promise, not a shorthand
 for a green node. For each independently breakable observation, identify the
@@ -98,6 +154,35 @@ removed features, disabled behavior, obsolete compatibility promises,
 documentation-only routes, accidental aliases, and implementation branches
 that outlived their product requirement.
 
+## Layout-role pass
+
+Before creating or moving tests, map each selected public operation to its
+surface family using the actual public invocation/registration evidence, then
+to an optional domain area, its terminal operation/component, and applicable
+category files. Record this mapping beside the transient matrix; do not create
+a persistent path registry or project-specific alias map. Under `standard`, use
+the vocabulary in [contracts.md](contracts.md); under `preserve`, prove the same
+ownership roles in the established coherent vocabulary without imposing a new
+tree on untouched code.
+
+After the final case set is known, inspect the collected node IDs and reconcile
+bottom-up: cases belong to one cohesive category, each terminal owns one public
+operation/component, each optional level adds a domain distinction, and the
+first level matches the invoked surface. Different entrypoints do not become
+one operation because they share a runner, queue, handler class, or side effect.
+Health probes use their explicit flat-layout exception. Check fixture/helper
+ownership against these same consumers rather than reproducing the application's
+internal layers in test support.
+
+A clean depth/prefix check, canonical-looking directory name, or mechanical
+rename from `test_functional` to `test_api` does not prove these roles. Cite the
+public entrypoint and representative final node for every affected terminal;
+report unresolved ownership as a conformance blocker and ask for the missing
+decision rather than claiming the layout conforms. Keep coverage status separate:
+a well-named missing case is still missing, and a fully covered operation can
+still have a layout violation. For a scoped workflow, inspect the affected
+terminals and shared owners only; do not expand this into a full-suite audit.
+
 ## Scenario-dimension pass
 
 For each operation, explicitly mark each dimension below as applicable or not
@@ -128,6 +213,22 @@ guard. Use a deterministic Service-controlled transition or another supported
 composition seam; never use sleep, time freezing, timeout races, or
 application-source patching.
 
+Isolate each independently decisive condition. To prove that a recent close
+prevents retention deletion, make other age conditions eligible for deletion;
+otherwise an old-root filter can mask a missing close-time guard. Apply the
+same reasoning to membership, time ordering, identity, and lifecycle guards.
+For contractual inclusive time/calendar boundaries, distinguish equality and
+the nearest meaningful value on either side at the public resolution. Cover
+each accepted action whose result differs, not merely its unauthorized variant.
+An unavailable authority source is a separate outcome from a confirmed denial
+when the contract promises fail-closed behavior. Dependency failures with
+different application-owned settlement/retry outcomes also remain separate.
+
+For read-before-act guarantees, arrange the relevant fact only in the external
+Service/store that the operation must consult. A separate ingress/handler test
+does not prove that the acting operation performs that read. Assert the public
+decision and its positive/absent artifacts, never that a private method ran.
+
 ## Complete-promise pass
 
 A case is complete only when it distinguishes every independently breakable
@@ -135,6 +236,22 @@ part of its requirement. Reconcile the natural public response and every direct
 artifact separately, including explicitly promised absence or preservation.
 Examples include an exact queued message, exact stored-row count, unchanged
 balance, absent cache operation, or no emitted task.
+
+For asynchronous work, reconcile both producer and executor for each
+contractually distinct task kind in scope. A producer case proves the complete
+queued artifact; a separate executor case arranges that artifact directly,
+invokes the real public worker boundary once, and proves the resulting update,
+publication, or other direct effect. A queued render/update is not evidence that
+the target was changed. Do not turn this mapping into a multi-operation user
+journey or one terminal directory per implementation discriminator.
+
+Treat generated interaction data as part of the producer's contract: action
+target/URL, discriminator, resource binding, version, authentication context,
+and signature when contractual. A client helper that fabricates a correct
+callback proves only the consumer; it cannot protect malformed published
+controls. Assert the complete application-owned producer value independently,
+then test the consumer with independently encoded valid/invalid inputs. A
+helper must not repair or normalize the actual producer output before assertion.
 
 Do not assert internal calls or manufacture a combined result object. Keep
 natural observations separate when they are naturally separate, but do not
@@ -199,7 +316,8 @@ production changes during review/audit.
 
 ## Scoped contract drift
 
-For `write`, `develop`, and `repair`, compare the requested/current contract
+For `write`, `develop`, and semantic `repair` (not the purely structural path
+above), compare the requested/current contract
 with every existing case in the complete owning component before editing:
 
 - added behavior creates new forward rows;
@@ -229,8 +347,11 @@ is not a green or excluded test case. If semantic review items remain
 unreconciled, report them as remaining review work instead of treating a zero
 diagnostic exit code as a coverage result.
 
-Also inspect the real defaults of protocol/library calls used by test support.
-An API named `get`, `drain`, or `no_wait` is not deterministic evidence if it
-inherits a positive timeout, retry, backoff, or quiet window. Disable these
-explicitly when supported; otherwise use the documented minimum and report the
-unavoidable bound.
+Also inspect real protocol/library defaults: `get`, `drain`, or `no_wait` does
+not establish no-wait behavior when it inherits timeout/retry/backoff/quiet-window
+waiting. Apply [No sleeping, retries, or wall-clock waits](infrastructure.md#no-sleeping-retries-or-wall-clock-waits).
+Only **non-messaging I/O** may use the smallest documented positive timeout when
+zero is invalid or means unlimited, with that unavoidable bound reported.
+Messaging requires a supported deterministic-completion and genuine no-wait
+seam; without one, report an observability blocker. No minimum-timeout fallback,
+elapsed window, polling, or sleep is permitted for messaging.

@@ -42,11 +42,15 @@ def _named_surfaces(tests_dir: Path, *tokens: str) -> tuple[Path, ...]:
         ),
         key=lambda path: (len(path.relative_to(tests_dir).parts), str(path)),
     )
-    shallowest: dict[str, Path] = {}
+    owners: list[tuple[Path, set[str]]] = []
     for path in candidates:
-        key = next(token for token in tokens if token in path.name.lower())
-        shallowest.setdefault(key, path)
-    return tuple(shallowest.values())
+        matched = {token for token in tokens if token in path.name.lower()}
+        covered = set().union(
+            *(names for owner, names in owners if owner in path.parents)
+        )
+        if matched - covered:
+            owners.append((path, matched))
+    return tuple(path for path, _ in owners)
 
 
 def _intersects_scopes(path: Path, scopes: tuple[Path, ...]) -> bool:
@@ -94,7 +98,14 @@ def semantic_findings(
                 "outcome class within the active policy boundary; after the final case "
                 "set is known, reconcile names bottom-up so each category covers all of "
                 "its cases and each terminal component still maps one-to-one to its "
-                "public operation/component rather than retaining a stale historical name"
+                "public operation/component rather than a stored kind or error category; "
+                "cite public invocation/registration evidence and a final collected node "
+                "for each affected terminal's surface -> optional domain area -> "
+                "operation -> category roles; standard uses predefined surface families, "
+                "preserve retains coherent equivalent owners; canonical names and clean "
+                "depth/prefix lint do not prove role correctness, and unresolved role "
+                "evidence blocks conformance claims separately from coverage status; "
+                "short function/parameter names use full node ID context"
             ),
         )
     ]
@@ -107,9 +118,16 @@ def semantic_findings(
             message=(
                 f"map authoritative requirements forward for the {scope_label}: every "
                 "in-scope operation, distinct public scenario/outcome, boundary, and "
-                "direct artifact has a distinguishing collected node; registrations "
+                "direct artifact has a distinguishing collected node; required domain "
+                "outcomes and rejections form the requirements-derived business-case "
+                "foundation in test_business_logic.py or its coherent preserved/"
+                "dedicated category, not access/validation/technical-error-only "
+                "coverage; protocol-only operations do not invent business categories. "
+                "Reconcile the initial catalog and later authoritative additions "
+                "without inferring test-first chronology from the final tree; registrations "
                 "prove operation existence only, source branches reveal candidates "
-                "only, and policy may scope non-contract surfaces, internal operator "
+                "only, one-off scripts/live acceptance do not replace regression nodes, "
+                "and policy may scope non-contract surfaces, internal operator "
                 "SSR, and configured concurrency without exempting mandatory product "
                 "APIs or registered background operations"
             ),
@@ -146,7 +164,10 @@ def semantic_findings(
                 "ownership, batches, authoritative repetition, and enabled concurrency; "
                 "counterfactually identify which collected case fails if each observable "
                 "source condition is deleted, inverted, moved across an external call, or "
-                "scoped to the wrong actor, without manufacturing a Cartesian product"
+                "scoped to the wrong actor; isolate decisive guards from masking filters, "
+                "exercise each accepted action and contractual calendar boundaries, "
+                "authority-source failures and read-before-act facts available only in "
+                "the dependency, without manufacturing a Cartesian product"
             ),
         )
     )
@@ -163,7 +184,10 @@ def semantic_findings(
                 "preserved effect; for pagination inspect the complete relevant "
                 "collection across a small supported page boundary, not a count "
                 "and last item; keep natural observations separate and never "
-                "substitute internal-call assertions or a manufactured aggregate"
+                "substitute internal-call assertions or a manufactured aggregate; map "
+                "each task kind to separate producer/executor cases, including queued "
+                "updates; compare complete interaction targets/context as well as labels, "
+                "and repeat-preserved deadlines, targets, status and multiplicity"
             ),
         )
     )
@@ -178,7 +202,9 @@ def semantic_findings(
                 "test-owned data or authoritative literals; production Settings, DTOs, "
                 "schemas, defaults, constants, codecs, registries, and private algorithms "
                 "may compose invocation but never calculate boundaries/oracles; verify a "
-                "production-only change cannot update actual and expected together"
+                "production-only change cannot update actual and expected together; a "
+                "helper-fabricated valid consumer request does not validate the actual "
+                "producer artifact it stands in for"
             ),
         )
     )
@@ -251,11 +277,34 @@ def semantic_findings(
                 "keep storage, transport, discriminator, caller-scenario, and optimization "
                 "details and raw storage references private; keep base canonical CRUD "
                 "available and forbid cross-component private-member access; "
+                "trace the reachable API of aggregate fixture results so typed bags or "
+                "properties do not expose runtime/SDK mechanisms; distinguish factories "
+                "from their products, ordinary modules from fixture declarations, and "
+                "precise Service failure controls from ambiguous sibling operations; "
                 "generic structural/protocol primitives use precise abstraction-level "
                 "names without child-domain defaults; reusable response-oracle "
                 "builders live at the narrowest common owner in role-explicit modules "
                 "and name the exact returned artifact (body, headers, or complete "
                 "response) rather than a domain entity or generic expected_* role"
+            ),
+        )
+    )
+    findings.append(
+        Finding(
+            path=semantic_path,
+            line=1,
+            severity="MANUAL",
+            code="SEM019",
+            message=(
+                f"trace effective resource ownership for the {scope_label} through "
+                "fixtures and called factories/context managers: one pytest-managed "
+                "session loop for pytest-asyncio, session-owned resource creation and "
+                "migration/reversal, function-owned rollback/case state; a session "
+                "factory must not hide per-test bootstrap. Inspect all clock sources: "
+                "injected/accelerated clocks cannot replace real timestamp/TTL evidence "
+                "or run against unrelated database time; explicit public business dates "
+                "remain inputs, and immutable machinery never justifies sharing mutable "
+                "applications or adding a persistent lifecycle registry"
             ),
         )
     )

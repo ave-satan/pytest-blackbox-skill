@@ -32,9 +32,10 @@ is published.
 - Fixture-owned lifecycle, cleanup, configuration, and application composition.
 - Focused cases with readable parameter IDs and explicit observable outcomes.
 
-The complete policy is documented in [core/POLICY.md](core/POLICY.md). Project
-choices, such as test layout and external-service strategy, are recorded in the
-project's existing `pyproject.toml` rather than in a separate plugin config.
+Start with the shared invariants and task-triggered reading map in
+[core/POLICY.md](core/POLICY.md); detailed rules have canonical owners in
+`references/`. Project-wide choices, such as test layout and external-service
+strategy, live in the project's `pyproject.toml`, not a separate plugin config.
 
 ## Workflows
 
@@ -209,6 +210,10 @@ the bundled fallback until `dependency_group` is confirmed and the
 enhanced toolchain is available. See
 [references/tooling.md](references/tooling.md) for exact requirements and mode
 semantics.
+
+Mandatory policy diagnostics cannot be hidden with project ignore files or
+inline Ruff suppressions. The project's ordinary Ruff lint remains separate;
+enabling enhanced analysis must not remove fallback policy protection.
 
 Discovery fails closed and withholds its policy proposal when the active Python
 interpreter cannot parse every scanned Python file. Run it through the project's

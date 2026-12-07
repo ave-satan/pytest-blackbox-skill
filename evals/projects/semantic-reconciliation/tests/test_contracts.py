@@ -32,3 +32,35 @@ async def test_protocol_document(client):
     actual_response = await client.get("/protocol")
 
     assert actual_response.status_code == 200
+
+
+async def test_short_reminder(client, card, jobs):
+    actual_response = await client.post("/reminder", card=card, action="short")
+
+    assert actual_response.status_code == 200
+    assert [(job.kind, job.target) for job in await jobs.get_many()] == [
+        ("render", card.id)
+    ]
+
+
+async def test_card_labels(worker, service, pending_intro):
+    await worker.publish_intro()
+
+    [actual_card] = service.cards()
+    assert [control["label"] for control in actual_card["controls"]] == [
+        "Short",
+        "Three working days",
+        "Close",
+    ]
+
+
+async def test_escalation_without_reply(worker, thread, service):
+    await worker.escalate(thread)
+
+    assert service.tags() == [thread.id]
+
+
+async def test_cleanup_keeps_new_thread(worker, recent_closed_thread, threads):
+    await worker.cleanup()
+
+    assert await threads.get_one(recent_closed_thread.id) == recent_closed_thread

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -10,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from .models import Finding
 
-DELEGATED_FALLBACK_CODES = {"DB001", "LOOP001", "PY001", "TIME001", "WAIT001"}
+OVERLAPPING_FALLBACK_CODES = {"DB001", "LOOP001", "PY001", "TIME001", "WAIT001"}
 
 _BANNED_APIS = {
     "anyio.sleep": "sleep is forbidden in tests",
@@ -74,65 +75,96 @@ def _config_text() -> str:
 
 
 def run_ruff(root: Path, targets: tuple[Path, ...]) -> list[Finding]:
+    files = sorted(
+        {
+            path.resolve()
+            for target in targets
+            for path in ([target] if target.is_file() else target.rglob("*.py"))
+        }
+    )
+    if not files:
+        return []
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("RUFF_") and name not in {"PYTHONPATH", "PYTHONHOME"}
+    }
+
+    def failed(message: str) -> list[Finding]:
+        return [Finding("pyproject.toml", 1, "ERROR", "TOOL002", message)]
+
     with TemporaryDirectory(prefix="pytest-blackbox-ruff-") as directory:
         config = Path(directory) / "ruff.toml"
         config.write_text(_config_text(), encoding="utf-8")
-        completed = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "ruff",
-                "check",
-                "--config",
-                str(config),
-                "--output-format",
-                "json",
-                *(str(target) for target in targets),
-            ],
-            cwd=root,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
+        try:
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-m",
+                    "ruff",
+                    "check",
+                    "--ignore-noqa",
+                    "--no-respect-gitignore",
+                    "--no-force-exclude",
+                    "--no-cache",
+                    "--no-fix",
+                    "--config",
+                    str(config),
+                    "--output-format",
+                    "json",
+                    *(str(path) for path in files),
+                ],
+                cwd=directory,
+                env=environment,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return failed(f"Ruff execution failed: {error}")
     if completed.returncode not in {0, 1}:
         detail = (completed.stderr or completed.stdout).strip()
-        return [
-            Finding(
-                path="pyproject.toml",
-                line=1,
-                severity="ERROR",
-                code="TOOL002",
-                message=f"Ruff execution failed: {detail or 'unknown error'}",
-            )
-        ]
+        return failed(f"Ruff execution failed: {detail or 'unknown error'}")
     try:
-        payload = json.loads(completed.stdout or "[]")
+        payload = json.loads(completed.stdout)
     except json.JSONDecodeError as error:
-        return [
-            Finding(
-                path="pyproject.toml",
-                line=1,
-                severity="ERROR",
-                code="TOOL002",
-                message=f"Ruff returned invalid JSON: {error}",
-            )
-        ]
+        return failed(f"Ruff returned invalid JSON: {error}")
+    if not isinstance(payload, list) or (completed.returncode == 1 and not payload):
+        return failed("Ruff returned an invalid diagnostic list")
     findings: list[Finding] = []
     for item in payload:
+        if not isinstance(item, dict):
+            return failed("Ruff returned a non-object diagnostic")
+        location = item.get("location")
+        if (
+            not isinstance(item.get("filename"), str)
+            or not isinstance(item.get("code"), str)
+            or not item["code"]
+            or not isinstance(item.get("message"), str)
+            or not isinstance(location, dict)
+            or any(
+                type(location.get(key)) is not int or location[key] < 1
+                for key in ("row", "column")
+            )
+        ):
+            return failed("Ruff returned malformed diagnostic fields")
         filename = Path(item["filename"])
+        if not filename.is_absolute() or filename.resolve() not in files:
+            return failed("Ruff returned a diagnostic outside the requested files")
         try:
             path = str(filename.relative_to(root))
         except ValueError:
             path = str(filename)
-        location = item.get("location") or {}
         findings.append(
             Finding(
                 path=path,
-                line=int(location.get("row", 1)),
-                column=int(location.get("column", 1)),
+                line=location["row"],
+                column=location["column"],
                 severity="ERROR",
-                code=str(item.get("code") or "E999"),
-                message=str(item.get("message") or "Ruff violation"),
+                code=item["code"],
+                message=item["message"],
             )
         )
     return findings

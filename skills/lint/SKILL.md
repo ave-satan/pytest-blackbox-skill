@@ -5,18 +5,8 @@ description: Run deterministic, machine-checkable pytest-blackbox policy diagnos
 
 # Lint Pytest Blackbox Tests
 
-Read the complete [shared policy](../../core/POLICY.md) and
-[tooling reference](../../references/tooling.md) before acting. Run
-`../../scripts/lint_suite.py <project-root>` in auto mode unless the user
-explicitly requests fallback or enhanced mode.
+Read the complete [shared policy](../../core/POLICY.md) and [tooling reference](../../references/tooling.md). Run `../../scripts/lint_suite.py <project-root>` in auto mode unless fallback/enhanced is explicitly requested.
 
-When the user names files or one component, pass each owning test path through
-`--scope`; omit scope only for an explicitly project-wide lint pass. The checker
-still indexes the complete suite for cross-file evidence.
+Pass named owning test paths through repeatable `--scope`; omit scope only for an explicitly project-wide lint pass. The checker still indexes the whole suite for cross-file evidence. If policy is missing, the shared read-only discovery/temporary-policy path does not authorize config or dependency writes.
 
-Report the selected mode and every error or warning. This workflow covers only
-mechanically provable rules: it does not emit `SEM*` findings, inventory public
-contracts, or establish suite completeness. For semantic questions about selected
-files, a diff, or a bounded functional surface, use the `review` workflow.
-Use `audit` only when the user explicitly requests a full-suite or complete
-component audit. Preserve the requested scope.
+Report mode and every error/warning. Lint emits no `SEM*`, inventories no public contracts, and proves no semantic completeness. Route bounded semantic review to `review`; only an explicit full-suite/complete-component audit selects `audit`.

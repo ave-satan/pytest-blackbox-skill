@@ -40,7 +40,7 @@ generators_backend = "faker"
 
 Meaning:
 
-- `layout`: `standard` uses the predefined functional/area/operation hierarchy, common category semantics, and concise behavior-specific filenames where the common categories do not fit; `preserve` adapts to a coherent mature layout.
+- `layout`: `standard` uses the [predefined surface families and surface/area/operation roles](contracts.md#operation-coverage-and-layout), common category semantics, and concise behavior-specific filenames where common categories do not fit; `preserve` adapts to a coherent mature layout. Do not switch to `preserve` merely to silence a layout diagnostic or introduce configurable family aliases.
 - `prefer_test_classes`: recommend TestClass grouping when several complete cases can reuse expensive preparation safely. It never permits splitting one case across methods.
 - `test_concurrency`: `false` by default. When false, concurrent-execution guarantees are outside the suite's completeness boundary even if requirements mention them; sequential functional outcomes remain mandatory. Set it to `true` only by an explicit project choice, then test authoritative concurrency guarantees through independently committing application transactions.
 - `infrastructure`: `existing-services`, `embedded`, or an established project-owned provider such as explicitly selected `testcontainers`. Every choice must remain protocol-compatible and create isolated logical resources. This choice provisions internal dependencies and is independent from external mock servers.
@@ -56,7 +56,7 @@ The generator facade defaults to `tests.generators`. Preserve a mature project's
 
 ## Managed skill dependencies (O)
 
-During onboarding, always ask once whether pytest-blackbox may install its baseline enhanced toolchain and later add missing Python packages required by tests it authors. This capability is opt-in and cannot be inferred from existing dependencies. Record it by adding one key to the main policy table:
+During persistent onboarding, always ask once whether pytest-blackbox may install its baseline enhanced toolchain and later add missing Python packages required by tests it authors. A read-only automatic discovery handoff does not require this mutation-phase question or authorize installs. This capability is opt-in and cannot be inferred from existing dependencies. Record it by adding one key to the main policy table:
 
 ```toml
 [tool.pytest-blackbox]
@@ -136,6 +136,24 @@ When discovery finds a policy-scopable surface:
 
 ## Read-only discovery
 
+Distinguish the safe scan from persistent onboarding. When review, audit, or
+lint enters discovery automatically because policy is missing, scan read-only
+and explicitly confirm only temporary material D/coverage choices needed for
+that evaluation (especially concurrency and internal operator SSR depth/selected
+workflows). Report missing configuration and the temporary boundary as a
+limitation, then return to the read-only request. Do not write configuration,
+install packages, or require persistent onboarding to finish it. Invalid policy
+still fails closed: report it and propose a separate exact minimal repair, not
+an automatic temporary override or replacement defaults.
+
+User-requested onboarding/refresh follows the confirmed exact-patch workflow
+in [discover](../skills/discover/SKILL.md), including the explicit managed
+dependency O question. Mutating write/develop/repair workflows must finish
+onboarding before test edits; temporary settings are an explicitly confirmed
+alternative only when no pyproject exists, not silent permission to skip policy.
+Any persistent write/install entered from a read-only task requires separate
+authorization as well as policy confirmation/opt-in.
+
 Run `scripts/discover_project.py <project-root>` when `[tool.pytest-blackbox]` is absent or the user requests a refresh. The script inspects filenames, Python imports, dependency declarations, pytest settings, and existing test layout without importing project code. Auto mode uses the bundled fallback until the O capability is enabled and its toolchain is available; enhanced mode then adds library-backed requirement parsing, package-manager evidence, and gitignore-aware file evidence without weakening the safety boundary.
 
 Run the bundled scripts with an interpreter new enough to parse the project's Python syntax. They use stdlib `tomllib` on Python 3.11+ and fall back to the `tomli` backport on older Python. If neither is available they stop policy parsing with a clear diagnostic rather than installing a dependency or mutating the environment. When any scanned Python file cannot be parsed, discovery reports representative paths, returns a failing status, and withholds the policy proposal until rerun with a compatible interpreter.
@@ -148,7 +166,7 @@ Discovery must not:
 - connect to databases, brokers, caches, object stores, or external systems;
 - modify `pyproject.toml` or any project file.
 
-Discovery reports existing named dependency groups and proposes `dependency_group = "dev-ai"` separately from the default policy patch. The discover workflow must ask whether to enable it; include the key in the final patch only after confirmation. A declined O capability remains absent rather than being recorded as `false`.
+Discovery reports existing named dependency groups and proposes `dependency_group = "dev-ai"` separately from the default policy patch. Persistent onboarding must ask whether to enable it; include the key in the final patch only after confirmation. A declined O capability remains absent rather than being recorded as `false`.
 
 The bundled scanner skips common secret-bearing Python filenames such as `credentials.py`, `secrets.py`, `tokens.py`, `keys.py`, and `private_keys.py`; it never prints source contents. If a project uses another sensitive naming convention, exclude that location from the scan or inspect it manually rather than broadening automated reads.
 

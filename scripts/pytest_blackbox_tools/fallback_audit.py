@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .models import Finding, Policy
@@ -22,6 +24,13 @@ except ModuleNotFoundError:
 class TestNode:
     node: ast.FunctionDef | ast.AsyncFunctionDef
     inherited_decorators: tuple[ast.expr, ...] = ()
+
+
+@dataclass(frozen=True)
+class TestCollection:
+    tests: tuple[TestNode, ...] = ()
+    assertion_exempt_ids: frozenset[int] = frozenset()
+    classes: tuple[ast.ClassDef, ...] = ()
 
 
 def dotted_name(node: ast.AST) -> str | None:
@@ -393,13 +402,231 @@ def capability_fixture_repository_mutation(
     return None
 
 
-def is_fixture(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def is_fixture(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    aliases: dict[str, str] | None = None,
+) -> bool:
     for decorator in node.decorator_list:
         candidate = decorator.func if isinstance(decorator, ast.Call) else decorator
-        name = dotted_name(candidate)
+        name = resolved_dotted_name(candidate, aliases or {})
         if name and name.rsplit(".", 1)[-1] in {"fixture", "yield_fixture"}:
             return True
     return False
+
+
+def pytest_marks(statements: Sequence[ast.stmt]) -> tuple[ast.expr, ...]:
+    marks: list[ast.expr] = []
+    for statement in statements:
+        if not isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            continue
+        if "pytestmark" not in assigned_names(statement):
+            continue
+        value = statement.value
+        if isinstance(value, (ast.List, ast.Tuple)):
+            marks.extend(value.elts)
+        elif value is not None:
+            marks.append(value)
+    return tuple(marks)
+
+
+def pytest_ini_options(root: Path) -> dict[str, object] | None:
+    if tomllib is None:
+        return None
+    pyproject = nearest_pyproject(root)
+    config_directories: list[Path] = []
+    for directory in (root, *root.parents):
+        config_directories.append(directory)
+        if (directory == pyproject.parent and pyproject.is_file()) or (
+            directory / ".git"
+        ).exists():
+            break
+    # Do not infer active defaults when another pytest configuration can win.
+    if any(
+        (directory / filename).is_file()
+        for directory in config_directories
+        for filename in (
+            "pytest.ini",
+            ".pytest.ini",
+            "pytest.toml",
+            ".pytest.toml",
+            "tox.ini",
+            "setup.cfg",
+        )
+    ):
+        return None
+    if not pyproject.is_file():
+        return {}
+    try:
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return None
+    tool = data.get("tool", {})
+    pytest = tool.get("pytest", {}) if isinstance(tool, dict) else {}
+    if not isinstance(pytest, dict) or (pytest and "ini_options" not in pytest):
+        return None
+    options = pytest.get("ini_options", {})
+    return options if isinstance(options, dict) else None
+
+
+def collection_patterns(
+    options: dict[str, object], key: str, defaults: tuple[str, ...]
+) -> tuple[str, ...] | None:
+    value = options.get(key, defaults)
+    if isinstance(value, str):
+        return tuple(value.split())
+    if isinstance(value, (list, tuple)) and all(
+        isinstance(item, str) for item in value
+    ):
+        return tuple(value)
+    return None
+
+
+def static_test_enabled(statements: Sequence[ast.stmt], target: str) -> bool:
+    enabled = True
+    for statement in statements:
+        if not isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = (
+            statement.targets
+            if isinstance(statement, ast.Assign)
+            else [statement.target]
+        )
+        if any(dotted_name(candidate) == target for candidate in targets):
+            value = statement.value
+            # A dynamic opt-in/out is unknown, not evidence for a layout error.
+            enabled = isinstance(value, ast.Constant) and bool(value.value)
+    return enabled
+
+
+def matches_test_name(name: str, patterns: tuple[str, ...]) -> bool:
+    return any(
+        name.startswith(pattern) or fnmatchcase(name, pattern) for pattern in patterns
+    )
+
+
+def has_noncollecting_constructor(node: ast.ClassDef) -> bool:
+    return (
+        not node.keywords
+        and all(dotted_name(base) == "object" for base in node.bases)
+        and any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and item.name in {"__init__", "__new__"}
+            for item in node.body
+        )
+    )
+
+
+def possible_test_ids(
+    tree: ast.Module,
+    functions: tuple[str, ...] | None = None,
+    classes: tuple[str, ...] | None = None,
+) -> frozenset[int]:
+    """Exempt only direct possible tests; nested helpers/constructor classes stay support."""
+    possible: set[int] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if functions is None or matches_test_name(node.name, functions):
+                possible.add(id(node))
+        elif isinstance(node, ast.ClassDef) and not has_noncollecting_constructor(node):
+            if classes is not None and not matches_test_name(node.name, classes):
+                continue
+            possible.update(
+                id(method)
+                for method in node.body
+                if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and (functions is None or matches_test_name(method.name, functions))
+            )
+    return frozenset(possible)
+
+
+def collect_test_nodes(
+    path: Path,
+    tree: ast.Module,
+    aliases: dict[str, str],
+    options: dict[str, object] | None,
+) -> TestCollection:
+    """Recognize direct pytest-style tests, not runtime collection or inheritance."""
+    if options is None:
+        return TestCollection(assertion_exempt_ids=possible_test_ids(tree))
+    addopts = options.get("addopts", "")
+    if any(
+        key in str(addopts)
+        for key in ("python_files", "python_functions", "python_classes")
+    ):
+        return TestCollection(assertion_exempt_ids=possible_test_ids(tree))
+    files = collection_patterns(options, "python_files", ("test_*.py", "*_test.py"))
+    functions = collection_patterns(options, "python_functions", ("test",))
+    classes = collection_patterns(options, "python_classes", ("Test",))
+    unknown = TestCollection(
+        assertion_exempt_ids=possible_test_ids(tree, functions, classes)
+    )
+    if files is None or any("/" in pattern or "\\" in pattern for pattern in files):
+        return unknown  # Path-qualified collection patterns need pytest root context.
+    if not any(fnmatchcase(path.name, pattern) for pattern in files):
+        return TestCollection()
+    if functions is None or classes is None:
+        return unknown
+    module_enabled = static_test_enabled(tree.body, "__test__")
+    tests: list[TestNode] = []
+    exempt: set[int] = set()
+    test_classes: list[ast.ClassDef] = []
+
+    def candidate(node: ast.AST) -> bool:
+        return (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and matches_test_name(node.name, functions)
+            and not is_fixture(node, aliases)
+        )
+
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and candidate(
+            node
+        ):
+            if module_enabled and static_test_enabled(
+                tree.body, f"{node.name}.__test__"
+            ):
+                tests.append(TestNode(node))
+            else:
+                exempt.add(id(node))
+        if not isinstance(node, ast.ClassDef) or not matches_test_name(
+            node.name, classes
+        ):
+            continue
+        enabled = (
+            module_enabled
+            and static_test_enabled(node.body, "__test__")
+            and static_test_enabled(tree.body, f"{node.name}.__test__")
+        )
+        if enabled and has_noncollecting_constructor(node):
+            continue  # A direct bare constructor class is proven support, not unknown.
+        if node.keywords or any(dotted_name(base) != "object" for base in node.bases):
+            enabled = False  # Imported/inherited collection behavior is unknown.
+        if any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and item.name in {"__init__", "__new__"}
+            for item in node.body
+        ):
+            enabled = False
+        if enabled:
+            test_classes.append(node)
+        for method in node.body:
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if not candidate(method):
+                continue
+            if (
+                enabled
+                and static_test_enabled(node.body, f"{method.name}.__test__")
+                and static_test_enabled(
+                    tree.body, f"{node.name}.{method.name}.__test__"
+                )
+            ):
+                tests.append(
+                    TestNode(method, (*node.decorator_list, *pytest_marks(node.body)))
+                )
+            else:
+                exempt.add(id(method))
+    return TestCollection(tuple(tests), frozenset(exempt), tuple(test_classes))
 
 
 def has_multiple_param_rows(decorators: Sequence[ast.expr]) -> bool:
@@ -758,6 +985,9 @@ class Audit:
         self.fixtures: list[tuple[str, Path, int]] = []
         self.test_fixture_uses: list[tuple[Path, set[str]]] = []
         self.fixture_dependency_uses: list[tuple[Path, set[str]]] = []
+        self.collection_options = pytest_ini_options(root)
+        self.pytest_options = self.collection_options or {}
+        self.uses_asyncio = False
 
     def add(
         self,
@@ -778,6 +1008,7 @@ class Audit:
             self.audit_file(path)
         self.audit_fixture_visibility()
         self.audit_source_savepoints()
+        self.audit_asyncio_defaults()
         return sorted(self.findings)
 
     def audit_file(self, path: Path) -> None:
@@ -795,24 +1026,21 @@ class Audit:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         aliases = import_aliases(tree)
-        fixtures = [node for node in functions if is_fixture(node)]
-        tests = [TestNode(node) for node in functions if node.name.startswith("test_")]
-        test_classes = [
-            node
-            for node in tree.body
-            if isinstance(node, ast.ClassDef) and node.name.startswith("Test")
-        ]
+        fixtures = [node for node in functions if is_fixture(node, aliases)]
+        collection = collect_test_nodes(path, tree, aliases, self.collection_options)
+        tests = list(collection.tests)
+        test_ids = {id(test.node) for test in tests}
+        test_classes = collection.classes
         for test_class in test_classes:
             methods = [
                 node
                 for node in test_class.body
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             ]
-            fixtures.extend(node for node in methods if is_fixture(node))
-            class_tests = [node for node in methods if node.name.startswith("test_")]
-            tests.extend(
-                TestNode(node, tuple(test_class.decorator_list)) for node in class_tests
-            )
+            fixtures.extend(node for node in methods if is_fixture(node, aliases))
+            class_tests = [node for node in methods if id(node) in test_ids]
+            if not class_tests:
+                continue
             collected_variants = has_multiple_param_rows(
                 test_class.decorator_list
             ) or any(
@@ -843,6 +1071,7 @@ class Audit:
 
         if tests:
             self.audit_test_path(path)
+            self.audit_standard_surface_path(path)
         forbidden_generic_categories = {
             "test_behavior.py",
             "test_happy_path.py",
@@ -874,11 +1103,14 @@ class Audit:
             )
 
         self.audit_migration_tests(path, tests, tree)
+        self.audit_asyncio_loops(path, tree, tests, fixtures, aliases)
 
         self.audit_imports(path, tree)
         self.audit_calls(path, tree, aliases)
         self.audit_conftest(path, tree, fixtures)
-        self.audit_assertion_helpers(path, tree, tests, fixtures)
+        self.audit_assertion_helpers(
+            path, tree, tests, fixtures, collection.assertion_exempt_ids
+        )
         self.audit_public_client_fields(path, tree)
         self.audit_cross_component_private_access(path, tree)
         self.audit_matcher_bounds(path, tree)
@@ -980,7 +1212,7 @@ class Audit:
                 "STR005",
                 path,
                 1,
-                "active standard layout requires functional group + optional "
+                "active standard layout requires public surface + optional "
                 "area + terminal component",
             )
         for directory in directories:
@@ -992,6 +1224,47 @@ class Audit:
                     1,
                     f"active standard layout requires test_ directory {directory!r}",
                 )
+
+    def audit_standard_surface_path(self, path: Path) -> None:
+        if self.policy.layout != "standard":
+            return
+        directories = path.relative_to(self.tests_dir).parts[:-1]
+        if not directories:
+            return  # The missing hierarchy is already covered by STR005.
+        surface = directories[0]
+        severity = "ERROR" if self.policy.configured else "WARNING"
+        canonical = (
+            surface
+            in {
+                "test_jobs",
+                "test_schedulers",
+                "test_consumers",
+                "test_workers",
+                "test_health",
+            }
+            or re.fullmatch(r"test_(?:api|jsonrpc)(?:_[a-z0-9]+)*", surface) is not None
+        )
+        if not canonical and surface not in {"test_infrastructure", "test_application"}:
+            self.add(
+                severity,
+                "STR008",
+                path,
+                1,
+                f"noncanonical standard-layout surface group {surface!r}; "
+                "use test_api or test_jsonrpc with an optional _snake_qualifier, "
+                "or exact test_jobs, test_schedulers, test_consumers, test_workers, "
+                "or test_health "
+                "according to source evidence",
+            )
+        if surface == "test_health" and len(directories) > 1:
+            self.add(
+                severity,
+                "STR009",
+                path,
+                1,
+                "standard-layout health test files belong directly inside "
+                "tests/test_health without component/category directories",
+            )
 
     def audit_migration_tests(
         self,
@@ -1195,9 +1468,134 @@ class Audit:
                     "assertions; prefer one exact/matcher equality",
                 )
 
-    def audit_public_client_fields(self, path: Path, tree: ast.Module) -> None:
-        if path.name != "client.py":
+    def audit_asyncio_defaults(self) -> None:
+        if not self.uses_asyncio:
             return
+        for option in (
+            "asyncio_default_test_loop_scope",
+            "asyncio_default_fixture_loop_scope",
+        ):
+            value = self.pytest_options.get(option)
+            if isinstance(value, str) and value in {
+                "function",
+                "class",
+                "module",
+                "package",
+            }:
+                self.add(
+                    "ERROR",
+                    "LOOP003",
+                    nearest_pyproject(self.root),
+                    1,
+                    f"{option}={value!r} selects a non-session asyncio loop; "
+                    "use session loop scope (fixture caching scope is independent)",
+                )
+
+    def audit_asyncio_loops(
+        self,
+        path: Path,
+        tree: ast.Module,
+        tests: Sequence[TestNode],
+        fixtures: Sequence[ast.FunctionDef | ast.AsyncFunctionDef],
+        aliases: dict[str, str],
+    ) -> None:
+        auto = self.pytest_options.get("asyncio_mode") == "auto"
+
+        def name(decorator: ast.expr) -> str | None:
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            return resolved_dotted_name(target, aliases)
+
+        def check(decorator: ast.expr, *, marker: bool) -> None:
+            if not isinstance(decorator, ast.Call):
+                return
+            keywords = {keyword.arg: keyword.value for keyword in decorator.keywords}
+            scope = keywords.get("loop_scope")
+            if scope is None and marker:
+                scope = keywords.get("scope")  # Legacy asyncio marker spelling only.
+            if (
+                isinstance(scope, ast.Constant)
+                and isinstance(scope.value, str)
+                and scope.value in {"function", "class", "module", "package"}
+            ):
+                self.add(
+                    "ERROR",
+                    "LOOP003",
+                    path,
+                    decorator.lineno,
+                    f"explicit asyncio loop scope {scope.value!r} is not session; "
+                    "use loop_scope='session' without changing fixture caching scope",
+                )
+
+        module_marks = pytest_marks(tree.body)
+        for test in tests:
+            if not isinstance(test.node, ast.AsyncFunctionDef):
+                continue
+            decorators = (
+                *module_marks,
+                *test.inherited_decorators,
+                *test.node.decorator_list,
+            )
+            asyncio_marks = [
+                item for item in decorators if name(item) == "pytest.mark.asyncio"
+            ]
+            anyio = any(name(item) == "pytest.mark.anyio" for item in decorators)
+            if asyncio_marks:
+                self.uses_asyncio = True
+                # The closest marker level overrides an outer class/module.
+                # Multiple marks at one level need pytest's runtime ordering.
+                for level in (
+                    test.node.decorator_list,
+                    test.inherited_decorators,
+                    module_marks,
+                ):
+                    closest = [
+                        item for item in level if name(item) == "pytest.mark.asyncio"
+                    ]
+                    if closest:
+                        if len(closest) == 1:
+                            check(closest[0], marker=True)
+                        break
+            elif auto and not anyio and "anyio_backend" not in function_args(test.node):
+                self.uses_asyncio = True
+
+        for fixture in fixtures:
+            if not isinstance(fixture, ast.AsyncFunctionDef):
+                continue
+            for decorator in fixture.decorator_list:
+                resolved = name(decorator)
+                if resolved == "pytest_asyncio.fixture" or (
+                    auto
+                    and resolved == "pytest.fixture"
+                    and "anyio_backend" not in function_args(fixture)
+                ):
+                    self.uses_asyncio = True
+                    check(decorator, marker=False)
+
+    def audit_public_client_fields(self, path: Path, tree: ast.Module) -> None:
+        aliases = import_aliases(tree)
+
+        def raw_annotation(annotation: ast.expr | None) -> bool:
+            if isinstance(annotation, ast.Constant) and isinstance(
+                annotation.value, str
+            ):
+                try:
+                    annotation = ast.parse(annotation.value, mode="eval").body
+                except SyntaxError:
+                    return False
+            return (
+                annotation is not None
+                and resolved_dotted_name(annotation, aliases) == "httpx.AsyncClient"
+            )
+
+        def raw_constructor(
+            value: ast.expr | None, local_aliases: dict[str, str]
+        ) -> bool:
+            return (
+                isinstance(value, ast.Call)
+                and resolved_dotted_name(value.func, local_aliases)
+                == "httpx.AsyncClient"
+            )
+
         raw_names = {
             "channel",
             "collector",
@@ -1215,29 +1613,76 @@ class Audit:
         for class_node in (
             node for node in tree.body if isinstance(node, ast.ClassDef)
         ):
-            if not any(
+            if class_node.name.startswith(("_", "Test")):
+                continue
+            named_client = path.name == "client.py" and any(
                 token in class_node.name.lower()
                 for token in ("client", "runner", "harness")
-            ):
-                continue
+            )
+            fields: dict[str, tuple[int, bool]] = {}
             for statement in class_node.body:
                 field_name: str | None = None
+                raw = False
                 if isinstance(statement, ast.AnnAssign) and isinstance(
                     statement.target, ast.Name
                 ):
                     field_name = statement.target.id
+                    raw = raw_annotation(statement.annotation)
                 elif (
                     isinstance(statement, ast.Assign)
                     and len(statement.targets) == 1
                     and isinstance(statement.targets[0], ast.Name)
                 ):
                     field_name = statement.targets[0].id
-                if field_name in raw_names:
+                if field_name is not None:
+                    raw = raw or raw_constructor(statement.value, aliases)
+                    fields[field_name] = (statement.lineno, raw)
+                if (
+                    isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and statement.name == "__init__"
+                ):
+                    local_aliases = function_aliases(statement, aliases)
+                    raw_arguments = {
+                        argument.arg
+                        for argument in function_arguments(statement)
+                        if raw_annotation(argument.annotation)
+                    }
+                    for assignment in ast.walk(statement):
+                        if not isinstance(assignment, (ast.Assign, ast.AnnAssign)):
+                            continue
+                        targets = (
+                            assignment.targets
+                            if isinstance(assignment, ast.Assign)
+                            else [assignment.target]
+                        )
+                        for target in targets:
+                            if not (
+                                isinstance(target, ast.Attribute)
+                                and isinstance(target.value, ast.Name)
+                                and target.value.id == "self"
+                            ):
+                                continue
+                            raw = (
+                                (
+                                    isinstance(assignment, ast.AnnAssign)
+                                    and raw_annotation(assignment.annotation)
+                                )
+                                or raw_constructor(assignment.value, local_aliases)
+                                or (
+                                    isinstance(assignment.value, ast.Name)
+                                    and assignment.value.id in raw_arguments
+                                )
+                            )
+                            fields[target.attr] = (assignment.lineno, raw)
+            for field_name, (line, raw) in fields.items():
+                if not field_name.startswith("_") and (
+                    raw or named_client and field_name in raw_names
+                ):
                     self.add(
                         "WARNING",
                         "BOUND001",
                         path,
-                        statement.lineno,
+                        line,
                         f"public client field {field_name!r} exposes raw "
                         "runtime/transport mechanics; keep it private behind a domain "
                         "operation",
@@ -1860,6 +2305,7 @@ class Audit:
         tree: ast.Module,
         tests: Sequence[TestNode],
         fixtures: Sequence[ast.FunctionDef | ast.AsyncFunctionDef],
+        assertion_exempt_ids: frozenset[int] = frozenset(),
     ) -> None:
         allowed_ids = {id(test.node) for test in tests} | {
             id(node) for node in fixtures
@@ -1867,7 +2313,11 @@ class Audit:
         for node in ast.walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            if id(node) in allowed_ids or node.name == "__eq__":
+            if (
+                id(node) in allowed_ids
+                or id(node) in assertion_exempt_ids
+                or node.name == "__eq__"
+            ):
                 continue
             if any(isinstance(candidate, ast.Assert) for candidate in ast.walk(node)):
                 self.add(

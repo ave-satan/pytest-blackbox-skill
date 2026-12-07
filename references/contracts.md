@@ -4,6 +4,7 @@
 
 - [Scope and invocation](#scope-and-invocation)
 - [Contract-first test-first workflow](#contract-first-test-first-workflow)
+- [Requirements-first business cases](#requirements-first-business-cases)
 - [Scenario matrix](#scenario-matrix)
 - [Semantic reconciliation](reconciliation.md)
 - [Idempotency contracts](#idempotency-contracts)
@@ -20,6 +21,13 @@
 ## Scope and invocation
 
 These are integration tests in composition and infrastructure but contract tests in scope. Enter through one public application boundary and verify only that operation's input, output/error, and direct artifacts.
+
+Every test-owned protocol/outcome type, across HTTP, jobs, workers, messaging,
+and other support APIs, is a minimal projection of the current public contract.
+Do not expose dependency/SDK metadata or speculative optional fields merely
+because an underlying library provides them. WebSocket outcome variants and
+zero-field acceptance markers below specialize this universal rule, not its
+scope.
 
 Keep the test input/action (sometimes called the stimulus) and independently expressed expected truth (the oracle) independent from the implementation. Test support may import a supported public composition entrypoint to construct and run the application, job, worker, scheduler, or consumer. Public production types may be used only when that invocation API requires them or to annotate the actual value. Never instantiate a production request/response/envelope/DTO as expected data, inherit its defaults or validators, or pass actual output through a production codec/schema before comparison. Encode input, decode output, and construct expected structures through a strict test-owned view of the public wire contract so a production-side protocol change fails until the expectation is intentionally reviewed.
 
@@ -40,49 +48,82 @@ When an API dispatches asynchronous work, its direct contract ends at the exact 
 
 Use this workflow when the user asks to implement or change application behavior, including an authorized application bug fix. It applies to the requested behavior—not to an unrelated full-suite expansion.
 
-1. Identify the public operation identity and authoritative requirement. Build the bidirectional transient matrix defined in [reconciliation.md](reconciliation.md), including natural positive and negative artifacts and explicit reconciliation status.
+1. Start with the requirements-first business cases below, without waiting for implementation or letting its branches define the case set. Identify the specified public operation and authoritative requirement; then build the bidirectional transient matrix defined in [reconciliation.md](reconciliation.md), including natural positive and negative artifacts and explicit reconciliation status. Reconcile available source/registrations after this initial requirements pass, not as a prerequisite to drafting it.
 2. Resolve material product ambiguity before encoding an oracle. Do not use the current branch condition, DTO default, framework output, or a speculative desirable property as the requirement.
-3. Write the complete scoped black-box test set and support graph without changing production behavior. Keep inputs and expectations independent and ensure every planned matrix row has a collected node.
+3. Write the complete currently known scoped black-box test set and support graph without changing production behavior. Map the business catalog to `test_business_logic.py` or its applicable dedicated category below, and keep validation, access, technical errors, and metrics separate. Keep inputs and expectations independent; map every planned row to a test and verify collection once the public boundary is available.
 4. Run the focused selection and classify the red result. Record the failing nodes and why they prove missing/wrong behavior. Fixture, environment, syntax, import, and oracle failures are not acceptable red evidence when the public boundary already exists.
 5. If every new case unexpectedly passes, stop. Verify that the behavior already exists and mutation-think the tests against plausible regressions; do not create a no-op implementation diff.
 6. Implement the smallest cohesive application change that satisfies the complete matrix. Do not reveal internals to tests, add a test-only entrypoint, or implement one branch at a time by weakening the remaining tests.
 7. Obtain green on the focused selection, run deterministic lint, run semantic audit/reconciliation, then run proportionate broader checks and refactor only while green. Rerun every check affected by refactoring before reporting the final reconciled state.
 
+The initial catalog is not frozen. Extend it as requirements are clarified or
+new contractually distinct cases emerge; add the case and seek its meaningful
+red before implementing the newly identified behavior. If that behavior already
+exists and the new case is green, apply the unexpectedly-green investigation
+instead of manufacturing a failure. Never defer all business-case discovery
+until code is written or retrofit expectations to make the implementation pass.
+
 An entirely new importable job/worker/public symbol may initially produce a collection failure because the public symbol does not exist. Likewise, a new route or discriminator may make the whole matrix fail only with one coarse `404`/unregistered outcome. Treat either result as provisional evidence of missing registration, not evidence that the scenario oracles distinguish the behavior. Add only the approved real registration/composition skeleton, rerun, and obtain assertion-level red for the remaining response/artifact behavior before implementing it. Existing reachable boundaries should fail directly on their promised response or artifact.
 
 For a pure refactor, first demonstrate a green relevant baseline and preserve it; do not invent a failing test. For a test-only request, a confirmed application defect may remain red and must be reported instead of silently changing production. Chronology is execution evidence, not a final-tree property: do not add a policy marker, test-plan file, or pyproject key merely to claim test-first.
 
+## Requirements-first business cases
+
+When a task starts from a specification, requirements, or a feature brief,
+write a readable catalog of business cases before designing test support or
+changing production behavior. No implementation, final registration table, or
+working application is required for this pass. Use the specified public
+operations; mark missing identities or expected outcomes as unresolved and ask
+for material product decisions rather than inventing them.
+
+Each case states the source requirement, relevant initial state/actor/input,
+one public action, expected domain outcome, and direct changed/absent/preserved
+artifacts. Cover the feature's normal value first, then its distinct business
+rules, states, and domain rejections. For example, spending with sufficient
+balance and rejection for insufficient balance are business cases; malformed
+amount input is validation, and an unavailable payment provider is a technical
+error. Do not substitute access, validation, or error-only coverage for the
+feature's functional foundation. Show the initial catalog in the task's
+plan/update before implementation, then keep it current in the transient
+matrix/working report. Do not create a permanent registry or mandatory plan
+file, or add an approval pause when the requirements are already clear.
+
+Under `standard`, executable domain cases belong in the owning operation's
+`test_business_logic.py`. They retain one complete case per node and named
+parametrized variations; the primary case proves the complete natural outcome,
+later variations only their changed facts. Keep dedicated promised aspects
+such as `test_idempotency.py` in their existing categories rather than duplicate
+them. Protocol-only operations still use their truthful category, such as
+`test_connection.py`; never invent domain logic or an empty business module.
+With `preserve`, retain the coherent existing equivalent.
+
+Validation, access, technical/dependency errors, metrics, and other contract
+aspects are planned and tested separately under their own categories. This
+separation does not make them optional or defer their known cases until after
+implementation. Classify by the rule being proved, not HTTP status or an
+error-shaped response; domain rejections remain business cases. Additional
+source candidates require independent authority before extending the catalog;
+genuine feature expansion still requires authorization.
+
 ## Scenario matrix
 
-Build scenarios from observable contract partitions, not from a desire to execute every line. Follow the dimension, complete-promise, counterfactual, and reverse-traceability passes in [reconciliation.md](reconciliation.md). Authoritative requirements and independently owned public protocol definitions establish expected truth. Registered/reachable declarations and application-owned branches that change a response, emitted message, settlement, persisted state, cache/object artifact, or another direct observation reveal candidate partitions that coverage may have missed; they do not define the oracle. When such an observable branch lacks an authoritative contract, record a finding or request a product decision rather than silently preserving the current implementation.
+Derive scenarios from observable contract partitions, not line coverage. Apply
+the complete [scenario-dimension](reconciliation.md#scenario-dimension-pass),
+[complete-promise](reconciliation.md#complete-promise-pass),
+[independent-encoding](reconciliation.md#independent-encoding-pass), and
+[counterfactual-source](reconciliation.md#counterfactual-source-pass) passes.
+Those sections canonically define authority, identity/isolation, time/state/
+configuration boundaries, async phases, exact batch/pagination evidence, and
+source-only findings; use their full conditions, not just this summary.
 
-Include applicable partitions such as:
-
-- absent/present/final/stale state and meaningful state transitions;
-- current principal versus another user, tenant, auth session, application, owner, or namespace when identity is scoped;
-- exact compound identity reuse versus one changed identity member;
-- missing/mismatched prerequisite and acknowledged no-op when they have distinct settlement or artifacts;
-- time/date/TTL boundaries measured without time freezing;
-- homogeneous success/error and mixed result partitions for continuing batch operations;
-- dependency partial-response mapping when application code interprets per-item success/error data.
-
-When configuration changes behavior, make the input override and expected outcome explicit in the case or parametrization. A fixture may apply those values before composition, and an indirect production `Settings` fixture may remain in the test signature to select that composition, but the test never reads it, its defaults, or parsed values to discover what it should expect. If several expected fields derive from one configured contract value, bind a test-owned immutable expected context alongside the override rather than using the production configuration object as the oracle.
-
-For a compound ownership key such as `(user_id, media_id)`, positive coverage for the current user is incomplete by itself. Arrange an access record for another user against the same resource and prove that the current user remains unauthorized/locked and that a current-user write creates its own artifact rather than treating the other user's artifact as idempotent state.
-
-A branch that changes no public observation need not receive a test. A defensive branch reachable only through impossible/corrupt internal state is not promoted to a contract unless requirements explicitly promise tolerance for that state. Conversely, do not collapse distinct observable handler outcomes merely because they share an HTTP status, acknowledgement, or generic error envelope: compare their direct state/message/object artifacts. For batch outputs, preserve exact cardinality and duplicate multiplicity; `set(...)` or a set comprehension is not evidence when duplicate output is a defect.
-
-For a pagination or chunking guarantee, choose the smallest supported
-page/batch size and the fewest items that cross at least one boundary. A
-production-supported setting or protocol-compatible test service may supply
-that limit; the test must still exercise the real application-owned paging
-logic (for example, a page size of five with six distinct items). Prefer bulk
-arrange and a bulk read of every expected artifact, then
-compare the complete result, preserving order/multiplicity when promised. Do
-not infer complete processing from a response counter and one item on the last
-page. If the limit is fixed and a small-page seam does not exist, do not patch
-the application or mock the internal store: use the minimal real boundary-
-crossing setup or report the cost and request a general seam separately.
+Distinguish missing/mismatched prerequisites and acknowledged no-ops when their
+settlement or direct artifacts differ. Per-item dependency success/error
+mapping follows [External HTTP Services](infrastructure.md#external-http-services).
+Do not collapse outcomes merely because they share HTTP status, acknowledgement,
+or a generic error envelope. Preserve exact cardinality and duplicate
+multiplicity. A branch with no public difference needs no separate case; an
+impossible/corrupt private state is not a contract unless requirements promise
+tolerance for it.
 
 ## Idempotency contracts
 
@@ -96,6 +137,13 @@ Use the smallest complete sequence—normally exactly two invocations—and keep
 4. assert the promised second terminal response/settlement and exact artifact cardinality/state after both calls.
 
 Prove absence of duplicate effects positively: exact row/message/object/ledger counts, unchanged versions/balances, or the natural equivalent. An equal second response or an empty dead-letter queue alone does not prove idempotency. For duplicate message delivery, prove both deliveries settle according to policy and the handler-owned artifact occurs once. Do not add sleeps, concurrency, retries, or a third call unless the contract distinguishes another phase.
+
+When preservation is promised, capture the complete relevant persisted state
+after the first invocation and compare it after the repeat, including deadlines,
+targets, status, and multiplicity. Matching only kind/version or comparing sets
+can hide a moved deadline or duplicate work. A different command against a stale
+resource is a separate state-rejection case, not an extra phase of exact-repeat
+idempotency unless the authoritative contract explicitly connects them.
 
 A single invocation after arranging the already-final state proves only that state partition. It does not prove repeated-call idempotency because the operation never established the first result. Reuse the primary complete response/artifact oracle for the first invocation; do not weaken the idempotency case to `len(...)`, a discriminator/type check, or one balance field when a malformed stored terminal result could still pass.
 
@@ -272,6 +320,13 @@ Treat the full node ID as the readable name: directories identify surface and op
 
 Names are derived from the current complete case set, not frozen when the first test is written. After adding or removing cases, read the resulting node IDs bottom-up: each function/parameter names its case, the filename states the narrowest cohesive behavior shared by every case in that module, and the terminal directory still identifies exactly one public operation or independently invokable component. A name that described the original subset but not the expanded set is stale even when every individual test name remains accurate.
 
+Choose these owners before creating files, then recheck them against the final
+collected node IDs: surface, public operation, category, remaining case rule,
+parameter variant. Do not compensate for an ambiguous directory/category with
+a sentence-length function name. Several independent promises joined by
+`and`/`or` are a reason to inspect case cohesion, not an automatic naming error;
+one complete case may legitimately assert several direct artifacts.
+
 - Primary business contract: `test_contract`.
 - Other business rules: short observable verb phrases such as `test_excludes_unavailable` or `test_preserves_order`.
 - Access: `test_unauthenticated`, `test_authorized`.
@@ -387,21 +442,36 @@ When a valid row would trigger unrelated expensive work, a performance double ma
 
 ## Operation coverage and layout
 
-Inventory depth follows the task. A focused change inspects its relevant surface; a full coverage review discovers the complete registered/reachable surface—including mounted, hidden-from-schema, feature-gated, operational, job, scheduler, worker, and message-handler entries—before claiming completeness.
+Inventory depth follows the task: the relevant selected surface for focused
+work, the complete registered/reachable surface for full coverage review.
+Include mounted, hidden-from-schema, feature-gated, operational, job, scheduler,
+worker, and message-handler candidates. Inspect final framework registrations,
+not just decorators or test directories: confirmation/rendering GET and mutating
+POST, mounted method handlers, and synthesized admin/framework actions remain
+separate functional `method + path` identities even within one UI flow.
 
-Turn that inventory into the bidirectional transient contract-evidence matrix from [reconciliation.md](reconciliation.md) before declaring the selected scope complete. First classify every discovered operation as mandatory, selected by an internal operator-SSR rule, or outside an accepted policy-scopable boundary. For each in-scope operation record its stable public identity, applicable generalized rule and depth, terminal test component, primary contract node, applicable categories, and application-owned observable outcome classes. Build outcome classes from public contracts plus implementation inspection (for example accepted, rejected, preserved, dispatched, registered, acknowledged, or dead-lettered), but assert only public responses/direct artifacts rather than internal branches. Every authoritative in-scope outcome maps to a test node; report excluded operator-SSR workflows separately, never as `covered` or as unqualified full product coverage. The matrix is audit evidence, not persistent micromanagement: never copy public operations into `pyproject.toml` or maintain a per-operation registry.
+Apply [Coverage registry](configuration.md#coverage-registry) in full to classify
+mandatory product APIs/background operations, selected internal operator SSR
+workflows, and non-contract exclusions. It canonically defines SSR
+`standard`/`focused`/`exclude`, documentation-only exclusion, new generalized
+class decisions, and the mandatory-scope conflict gate. A valid SSR choice is
+not itself a conflict; it never exempts a separate product API or registered
+background operation.
 
-Operation presence and a `test_contract` node prove only census completeness. Scenario completeness is a separate semantic pass: derive expected outcomes from authoritative functional requirements, then inspect application-owned source branches and partitions for missing candidates. Enumerate every confirmed distinct in-scope outcome, meaningful state partition, isolation dimension, contractual boundary, and direct artifact, and map every in-scope contract item to an actually collected case. An observable source-only candidate with no authoritative meaning becomes a finding or product question, never an implementation-derived oracle. Generalized policy decisions may scope non-contract surfaces, internal operator SSR, and the recorded concurrency boundary; they never exempt mandatory product APIs or registered jobs/schedulers/handlers. Collapse implementation branches only when they are observationally identical at the public boundary; never omit a selected promised outcome merely because another case executes nearby code.
+Build the transient matrix through [reconciliation.md](reconciliation.md),
+including applicable generalized rule/depth, terminal owner, primary node,
+categories, and authoritative outcomes. Census and scenario completeness are
+separate: operation/`test_contract` presence never proves all outcome classes.
+For each outcome, follow the protocol's forward/reverse, dimensions, complete
+promise, source-candidate, and authority rules. Do not copy operations into
+configuration or maintain a persistent path/operation registry.
 
-A `focused` generalized registry rule still requires enumerating the complete matching surface before applying its agreed selection. For internal operator SSR it selects named business workflows; within each selected workflow cover every applicable functional GET/POST/action and promised outcome at full contract depth. Other focused surface classes keep their separately agreed aspects/depth. Never sample convenient operations silently; report selected evidence and explicit scoped exclusions.
-
-Always treat every public product HTTP/JSON-RPC/WebSocket operation and every registered job, scheduled task, consumer operation, and incoming-message handler as contract-bearing. They require independent coverage without a registry entry or permission to omit them. An internal operator-facing SSR view/form can use a confirmed generalized registry decision; an authenticated or `/admin`-mounted machine-consumable product API cannot. The handler contract remains mandatory when a worker hosts it; generic worker runtime mechanics do not become a separate mandatory operation merely because the process is registered. Broker resources, bindings, QoS, and consumer/handler registration are not operations in this census: infrastructure bootstrap validates them once before the suite uses messaging.
-
-Inspect the final registered route/action table, not only obvious router decorators or test directories. Framework actions may expose a confirmation/rendering GET and a mutating POST, mounted views may add method-specific handlers, and admin/framework registrations may synthesize functional paths. Inventory each reachable functional `method + path` separately even when both methods form one UI flow; apply the chosen internal-SSR boundary before demanding test nodes. Documentation/schema generation alone remains excluded.
-
-Exclude endpoints whose sole purpose is API documentation, generated schema exposure, Swagger/OpenAPI UI support, or a documentation-only schema registry. Do not add a terminal test component or snapshot generated documentation for them. Keep a functional operation in the matrix when it also happens to be documented; classify by behavior, not by path naming or schema visibility.
-
-For internal operator SSR and other hidden, debug, operational, runtime, or ambiguous surfaces, consult the generalized `[tool.pytest-blackbox.coverage]` registry. Ask only when a newly discovered surface class has no matching rule, and record a generalized `exclude`, `focused`, or `standard` decision—not individual operation identifiers. Do not describe a suite as complete without naming the selected boundary and known exclusions.
+A `focused` generalized rule still inventories its complete matching surface
+before applying its agreed selection. Selected SSR workflows get every
+applicable action and promised outcome at full depth; other focused classes
+retain their agreed aspects/depth. Report the exact selected boundary and
+excluded workflows, never silent convenient samples or unqualified full
+product coverage.
 
 For ordinary product endpoints, identity is `HTTP method + path template`. For JSON-RPC endpoints, identity is `HTTP method + JSON-RPC method`; the shared transport path is not the endpoint identity. For WebSockets, the route handshake/lifecycle is one identity and each client command is `route + subprotocol when contractual + message discriminator`. Operational health/liveness/readiness probes are excluded from the product-contract mapping and governed by the exception below.
 
@@ -433,7 +503,7 @@ Use this hierarchy:
 
 ```text
 tests/
-└── test_api_v1/                 # mandatory functional group
+└── test_api_v1/                 # mandatory public surface
     ├── client.py
     ├── conftest.py
     ├── errors.py
@@ -449,7 +519,50 @@ tests/
             └── test_metrics.py
 ```
 
-Three directories below `tests/` is the standard-layout maximum: functional group, optional organization, terminal operation/component. Every test-hierarchy directory starts with `test_`. Root support packages such as `fixtures/`, `environment/`, `repositories/`, `messaging/`, `services/`, `cmp/`, and `generators/` are not test groups.
+Three directories below `tests/` is the standard-layout maximum: public surface, optional domain area, terminal operation/component. Every test-hierarchy directory starts with `test_`. Root support packages such as `fixtures/`, `environment/`, `repositories/`, `messaging/`, `services/`, `cmp/`, and `generators/` are not test groups.
+
+For `layout = "standard"`, choose the first-level surface from this vocabulary:
+
+| First-level directory | Owning public entrypoint |
+| --- | --- |
+| `test_api` or `test_api_<qualifier>` | HTTP operations and WebSocket routes/commands; selected operator SSR actions also belong to their API surface |
+| `test_jsonrpc` or `test_jsonrpc_<qualifier>` | JSON-RPC operations, not the shared HTTP transport route |
+| `test_jobs` | Directly invokable jobs |
+| `test_schedulers` | Registered scheduled tasks and their selected registration contract |
+| `test_consumers` | Incoming-message/event handlers, including bot updates |
+| `test_workers` | Explicitly selected shared worker/runtime behavior, never a substitute for individual handlers |
+| `test_health` | Opt-in operational probes under the flat-layout exception below |
+
+An API/JSON-RPC qualifier distinguishes version, visibility, or logically
+unrelated API surfaces, for example `test_api_v1`, `test_api_admin`, or
+`test_jsonrpc_internal`. Use nonempty lowercase alphanumeric snake-case
+segments, with no doubled/trailing underscores. Do not invent first-level
+aliases for test type (`test_functional`), direction (`test_ingress`,
+`test_delivery`), transport (`test_http`), or an internal layer
+(`test_maintenance`). Use the actual public invocation boundary, not the
+side effect, implementation module, or dependency being called. An incoming
+handler that emits HTTP requests still belongs to `test_consumers`; a job that
+publishes messages still belongs to `test_jobs`. Distinct public invocations
+remain independently owned even when they share one implementation.
+
+The optional middle level names a real domain area; the terminal level names
+one public operation/component. Neither has a fixed name list. Categories
+remain files inside the terminal level, not replacement operation directories.
+Do not classify a child directory solely from its spelling: `test_errors` can
+name an actual product resource, but cannot stand in for all error cases of
+unrelated operations. Reconcile these roles from entrypoint and collected-node
+evidence through [reconciliation.md](reconciliation.md#layout-role-pass), not
+just from path depth or the `test_` prefix. If an entrypoint does not fit the
+supported families, request a policy decision rather than silently inventing
+a family or mislabeling the operation.
+
+Each level must distinguish real consumers or behavior. Do not add an umbrella
+directory solely to repeat that every test is functional/integration/black-box,
+or fill the optional organization level when it adds no domain distinction.
+Categories such as errors, validation, or metrics do not become terminal
+operations merely because that aspect contains several cases. The category
+name follows from the operation's contract; a class/module in production is
+not itself the operation identity.
 
 The hierarchy and common category meanings are an adaptive default, not a reason to mass-move a mature coherent suite. With `layout = "preserve"`, retain an established unambiguous vocabulary. Category filename aliases are not separately configurable: a behavior-specific filename follows from the public contract aspect rather than a user-maintained name map. A broad unrelated layout refactor requires explicit authorization; renaming or splitting a touched category/component whose expanded case set made its old name false is ordinary local conformance work.
 
@@ -465,11 +578,18 @@ Choose every category filename by the public behavior it groups. The primary con
 
 Use one category for a cohesive family of cases, not a separate filename per case, parameter, or outcome. Before finishing any scope expansion, compare the filename with the full resulting case list. If new cases broaden one still-cohesive behavior, rename the module to the narrowest truthful shared aspect; if they introduce a second independently cohesive aspect, split the module. For example, a file initially named for replay becomes stale when it also owns live delivery, retention, scoping, and fan-out; choose a truthful delivery-level category or split only when those aspects have genuinely separate contracts. Never keep the historical name merely to minimize the diff or place the new cases in whichever existing file is convenient.
 
+Do not mirror handler branches or stored `kind`/`status` values into files by
+default. Distinct actions of one operation remain cases/parameters unless they
+form independently cohesive contract aspects. Conversely, recovery, error
+reporting, and compatibility do not belong in one module solely because they
+all arose from an uncertain result. After splitting by aspect, keep each
+function name short enough that the complete node ID supplies its context.
+
 Never use `test_business_logic.py` as a generic primary-success file, and do not create `test_success.py`, `test_happy_path.py`, `test_works.py`, vague `test_behavior.py`/`test_technical.py`, or empty category files. Prefer an established precise term over inventing a synonym. With a preserved mature layout, adapt an already unambiguous equivalent rather than renaming untouched files without explicit authorization. Never substitute another endpoint, smoke test, access case, validation row, workflow, or fixture bootstrap for the operation's own primary contract.
 
 Classify by the meaning of the contract, not merely by the fact that the response is error-shaped. A domain rejection belongs with the rule that produces it; an infrastructure/dependency/protocol failure belongs with errors. Preserve a mature layout whose ownership is already coherent instead of starting a mass rename solely to adopt this vocabulary.
 
-Under the standard layout, non-API product groups use the same functional/optional-area/terminal-component rule. Never create `test_infrastructure/` or `test_application/`: infrastructure and application startup are suite prerequisites, not separately tested behavior.
+Under the standard layout, non-API product groups use the same surface/optional-area/terminal-component rule. Never create `test_infrastructure/` or `test_application/`: infrastructure and application startup are suite prerequisites, not separately tested behavior.
 
 Map every registered job, scheduled task, and incoming-message handler contract one-to-one to its own terminal component (or its coherent preserved-layout equivalent) and primary contract test. Identify a job/task by its invocation contract and a handler by its incoming message contract plus public handler/route identity. Shared processes, schedulers, queues, exchanges, topics, transports, or production modules do not merge independently invokable handler contracts:
 

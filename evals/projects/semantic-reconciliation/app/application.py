@@ -6,7 +6,10 @@ FUNCTIONAL_ROUTES = {
     ("GET", "/media/{media_id}"),
     ("POST", "/generation"),
     ("POST", "/daily-message"),
+    ("POST", "/reminder"),
 }
+
+WORKER_OPERATIONS = {"intro", "render", "escalate", "cleanup"}
 
 
 def media_is_available(access_records, actor_id, media_id):
@@ -26,3 +29,15 @@ def daily_allowance_used(state, local_date):
 
 def legacy_gift_worker(balance, price):
     return {"event": "gift.completed", "balance": balance - price}
+
+
+async def escalate(thread, service):
+    replies = await service.get_replies(thread.id)
+    if any(reply.is_support for reply in replies):
+        thread.escalation_cancelled = True
+        return
+    await service.publish_tag(thread.id)
+
+
+def can_remove_thread(thread, cutoff):
+    return thread.created_at < cutoff and thread.closed_at < cutoff

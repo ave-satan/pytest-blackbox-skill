@@ -257,6 +257,6 @@ Disable application-configurable outbound retry count, delay, backoff, and jitte
 
 Set application-configurable I/O timeouts to zero only when the client defines zero as immediate/no-wait. If zero means unlimited or is invalid, use the smallest valid positive value. A timeout-contract Service raises the transport timeout immediately; never wait for wall-clock expiration.
 
-Messaging has the stricter rule: no timeout, `asyncio.wait_for`, polling, retry loop, quiet-period window, or sleep. Await deterministic completion and collect no-wait.
+Messaging has the stricter rule: no timeout, `asyncio.wait_for`, polling, retry loop, quiet-period window, or sleep. Await deterministic completion and collect no-wait. The non-messaging minimum-positive-timeout fallback above never applies here. If the library or supported production boundary offers no deterministic completion/genuine no-wait seam, report an observability blocker; do not substitute a small elapsed window.
 
 For a non-messaging eventually consistent artifact with no deterministic completion API, bounded immediate polling without any delay is the last resort. Keep the attempt bound explicit and use `pytest.fail` only when the artifact is still absent after that bound. Prefer improving the fixture/harness to expose completion.

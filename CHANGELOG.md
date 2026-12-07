@@ -6,6 +6,140 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07
+
+### Changed
+
+- Shared invariants and detailed rules now have canonical owners with explicit
+  task-triggered reading routes instead of repeated full-document loading.
+  Green structural repairs prove preserved cases/assertions and relevant
+  boundary/support ownership without claiming fresh coverage completeness;
+  behavior/oracle/state/composition changes still require scoped semantic
+  reconciliation.
+- Test-first delivery now starts with readable business cases derived from the
+  specification/requirements, even before implementation exists. Domain outcomes
+  and rejections form `test_business_logic.py` under standard layout, with
+  dedicated/preserved/protocol-only categories retained and other contract
+  aspects planned separately. The catalog stays live: later authoritative cases
+  add tests before their behavior is implemented, without freezing the initial
+  matrix or inferring new requirements from source.
+- Contract reconciliation now maps each asynchronous task kind to independent
+  producer and executor evidence, checks complete interaction payloads rather
+  than labels, and distinguishes collected regression cases from one-off/live
+  verification. Guard partitions isolate masking conditions, dependency-only
+  read-before-act facts, accepted actions, calendar boundaries, authority-source
+  failures, and repeat-preserved deadlines/targets/multiplicity.
+- Test layout is chosen by surface, public operation, and contract aspect before
+  names are shortened. Empty umbrella levels, implementation-discriminator file
+  splits, mixed categories, and stale terminal names require semantic review.
+  Standard first-level surface families are explicit; `SEM001` now requires
+  public-entrypoint and collected-node evidence for the affected hierarchy's
+  roles rather than accepting canonical-looking names or clean path lint.
+- Public fixture APIs expose purposeful capabilities while private contexts share
+  composition. Factory names, helper ownership, aggregate repositories, Service
+  failure controls, effective resource lifecycle, and real-time clock evidence
+  are now checked explicitly without requiring a repository per table or a
+  separate module per class.
+
+### Added
+
+- `LOOP003` reports statically proven non-session pytest-asyncio loop scopes.
+  Explicit fixture cache scope remains independent. Sync/AnyIO suites and
+  unresolved configuration/marker values are not guessed into violations.
+- `BOUND001` also warns about proven raw HTTP client fields in public support
+  facades regardless of their class/module name. Unknown runtime types remain
+  semantic review rather than heuristic errors.
+- `SEM019` traces effective resource/loop/clock ownership through fixture graphs
+  and called factories, including hidden per-test migration/bootstrap work.
+- `STR008` diagnoses nonstandard first-level groups and `STR009` nested health
+  directories under standard layout. Configured violations are errors;
+  unconfigured defaults warn, and preserved mature layouts remain exempt.
+- Deterministic evaluations cover both fallback and enhanced modes, diagnostic
+  locations, scoped output, and negative cases; blind semantic examples now
+  include executor, interaction-payload, preflight, and retention gaps.
+
+### Fixed
+
+- Enhanced analysis cannot resolve Ruff through the inspected project's local
+  modules. Mandatory policy checks keep equivalent file/suppression coverage in
+  fallback and enhanced modes, including ignored files and inline `noqa`.
+- Collected-test recognition is shared across structural and case-level checks,
+  honoring supported pytest naming and opt-outs without treating real tests as
+  assertion helpers or non-collected support as migration tests.
+- Scoped semantic review retains independently owned worker/scheduler surfaces
+  instead of selecting only the first matching directory.
+- Read-only audits can use discovery evidence and temporary policy choices
+  without being forced into configuration writes or dependency installation.
+  Minimum positive timeout fallback applies only to non-messaging I/O; messaging
+  still requires deterministic completion and no-wait observation.
+
+### Existing-project actions
+
+#### PBB-MIG-ANALYSIS-RECHECK-01 — Recheck affected analysis evidence
+
+- **Condition:** prior conformance relied on enhanced checks with suppressions
+  or ignored support files, custom collection naming/opt-outs, or scoped review
+  of one among several worker/scheduler owners.
+- **Action:** rerun lint and applicable semantic reconciliation for those owning
+  scopes with the updated tools; resolve confirmed diagnostics and previously
+  omitted review items. Use case-preservation evidence for green structural
+  repairs, not a new whole-component coverage claim.
+- **No-op:** unaffected, already verified scopes require no test rewrite.
+- **Do not:** change project policy, install dependencies, broaden the audit,
+  or edit application behavior merely to clear the updated analysis.
+- **Validation:** compare affected diagnostics/review items and run touched
+  collection/execution only when tests or their support actually changed.
+
+#### PBB-MIG-MESSAGING-NOWAIT-01 — Remove elapsed waits from messaging support
+
+- **Condition:** a test collector, delivery source, fixture, or messaging helper
+  uses a positive timeout (including an inherited SDK default), `wait_for`,
+  polling/retry loop, or quiet window to decide completion/cardinality. This
+  includes a formerly selected "minimum positive timeout" fallback.
+- **Action:** change only the affected test support and owning cases to await a
+  supported deterministic completion signal, then perform genuine no-wait
+  observation. Preserve exact cardinality, settlement, cleanup, and original
+  errors. Inspect the SDK's actual defaults rather than trusting a `no_wait`
+  name. If the required capability is absent, report the precise blocker and
+  request separate authorization for a general production seam or dependency
+  change; do not silently substitute another elapsed window.
+- **No-op:** already deterministic, delay-free/no-wait adapters need no rewrite.
+- **Do not:** add sleeps, smaller positive messaging timeouts, retries, source
+  patches, fake brokers, topology tests, or an extra tested application
+  invocation. Do not remove legitimate non-messaging I/O timeouts or change
+  project policy, infrastructure providers, or dependency opt-ins.
+- **Validation:** run scoped lint and focused collection/execution for changed
+  owners/support; reconcile `SEM017`/`SEM019` with actual completion, SDK-call,
+  and lifecycle evidence. Keep unavailable capabilities explicit as blockers,
+  not successful migration or permission for a full-suite refactor.
+
+#### PBB-MIG-CONTRACT-EVIDENCE-01 — Reconcile affected test support and cases
+
+- **Condition:** existing tests use non-session asyncio loops, repeat resource
+  bootstrap per case, expose raw runtime/SDK mechanisms, or claim coverage using
+  only queued work, control labels, overlapping guards, or one-off probes;
+  standard layouts invent surface aliases or confuse hierarchy roles.
+  Existing components also need attention when ancillary checks substitute for
+  required domain outcomes.
+- **Action:** run the updated lint in the project environment and fix confirmed
+  diagnostics. Reconcile the owning components and used support against current
+  authority; use separate producer/executor cases, complete natural artifacts,
+  purposeful fixture APIs, session infrastructure plus per-case state, and
+  truthful operation/category/function names. For affected layout owners, map
+  the real public entrypoint to a canonical surface and final collected node;
+  do not fix diagnostics by merely relabeling unrelated groups. Report legacy
+  source-only cases for an authority decision rather than perpetuating them
+  automatically.
+  Derive missing business cases from current requirements and keep technical
+  facets separate; do not reconstruct historical test-first chronology or
+  manufacture past red evidence for an existing implementation.
+- **No-op:** already conforming components need no move, rename, or new case.
+- **Do not:** change project configuration schema, infer new opt-ins, expand a
+  live-acceptance limitation into a functional exclusion, migrate a coherent
+  preserved layout wholesale, or turn this targeted action into a full audit.
+- **Validation:** lint plus collection/execution of the touched components and
+  scoped semantic reconciliation; keep unverified behavior explicit.
+
 ## [0.11.2] - 2026-11-12
 
 ### Fixed
@@ -1006,7 +1140,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.10.1...v0.11.0

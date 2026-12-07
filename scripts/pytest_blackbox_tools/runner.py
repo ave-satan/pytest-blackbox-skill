@@ -7,7 +7,7 @@ from pathlib import Path
 from .fallback_audit import Audit, load_policy, nearest_pyproject
 from .fallback_discover import dependency_names, read_pyproject
 from .models import CheckResult, Finding
-from .ruff_runner import DELEGATED_FALLBACK_CODES, run_ruff
+from .ruff_runner import OVERLAPPING_FALLBACK_CODES, run_ruff
 from .semantic import semantic_findings
 from .toolchain import BASELINE_DISTRIBUTIONS, toolchain_status
 
@@ -95,6 +95,8 @@ def _finding_in_scope(root: Path, finding: Finding, scopes: tuple[Path, ...]) ->
     if not path.is_absolute():
         path = root / path
     path = path.resolve()
+    if path == nearest_pyproject(root).resolve():
+        return True
     return any(scope == path or scope in path.parents for scope in scopes)
 
 
@@ -176,12 +178,25 @@ def run_checks(
     manual = [finding for finding in fallback if finding.severity == "MANUAL"]
     mechanical = [finding for finding in fallback if finding.severity != "MANUAL"]
     if use_enhanced:
-        mechanical = [
-            finding
+        # Fallback owns the canonical policy diagnostics, even if Ruff fails.
+        overlap = {
+            (finding.path, finding.line)
             for finding in mechanical
-            if finding.code not in DELEGATED_FALLBACK_CODES
-        ]
-        diagnostics.extend(run_ruff(root, scopes or (tests_dir,)))
+            if finding.code in OVERLAPPING_FALLBACK_CODES
+        }
+        parse_errors = {
+            finding.path for finding in mechanical if finding.code == "PY001"
+        }
+        diagnostics.extend(
+            finding
+            for finding in run_ruff(root, scopes or (tests_dir,))
+            if not (
+                finding.code == "TID251"
+                and (finding.path, finding.line) in overlap
+                or finding.code in {"invalid-syntax", "E999"}
+                and finding.path in parse_errors
+            )
+        )
 
     config_severity = "ERROR" if policy.configured else "WARNING"
     diagnostics.extend(
