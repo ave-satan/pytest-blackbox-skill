@@ -116,10 +116,12 @@ authoritative contracts from the automated matrix. Keep this evidence transient.
 
 The row's `covered` status is a claim about the whole promise, not a shorthand
 for a green node. For each independently breakable observation, identify the
-assertion or direct artifact read that would fail if only that observation were
-wrong. A test that merely executes the branch, checks a reported count, or
-checks one representative item is `partial` when other promised items can still
-be wrong. Keep the proof concise and transient; do not add a persistent
+assertion or direct artifact read in the final collected node that would fail
+if only that observation were wrong. Recheck this before closing a changed
+scope even when execution and lint pass. A test that merely executes the branch,
+checks a reported count, or checks one representative item is `partial` when
+other promised items can still be wrong. Keep the proof concise and transient;
+do not add a persistent
 per-operation registry or one matrix row per implementation branch.
 
 Use exactly these statuses:
@@ -254,6 +256,36 @@ callback proves only the consumer; it cannot protect malformed published
 controls. Assert the complete application-owned producer value independently,
 then test the consumer with independently encoded valid/invalid inputs. A
 helper must not repair or normalize the actual producer output before assertion.
+If the outbound control and the inbound callback use different envelopes,
+check each against its own wire contract. Reusing the consumer request builder
+as evidence for the producer can hide a mismatch between the two.
+
+Observe an artifact at the phase where it is promised. If the contract says a
+later page or snapshot must not be imported yet, inspect its absence after the
+first step, before any follow-up invocation can make that same artifact valid.
+When the operation must preserve existing work on denial, stale input, or
+replay, start with nonempty relevant state and compare its independent values
+and multiplicity before/after, including deadlines, targets, and neighboring
+work where promised. A fresh empty store cannot prove preservation; filtering
+by the expected result can hide extra or lost effects.
+
+For externally visible duplicate/retry guarantees, distinguish attempts from
+accepted effects. If the promise is no second outbound request after an
+uncertain result, a count of created records or successful responses cannot
+prove it: a second rejected attempt leaves those counts unchanged. Observe
+requests at the real external protocol boundary through the test-owned
+[Service](infrastructure.md#external-http-services), not through spies on
+production methods. Assert direct persisted outcomes independently.
+
+For promised persistence across restart, end the original instance through
+its supported lifecycle, then compose a fresh real application over the same
+isolated store. Observe the named public behavior or artifact across the
+transition. Do not start a parallel instance, reuse the old runtime, or rebuild
+the state as a substitute for restart.
+For promised shutdown with work in flight, establish that state and observe
+public completion or settlement with deterministic signaling. Neither is a
+test of generic startup or infrastructure. Use the minimum required phases;
+report a missing supported boundary instead of adding private hooks or waits.
 
 Do not assert internal calls or manufacture a combined result object. Keep
 natural observations separate when they are naturally separate, but do not
@@ -280,6 +312,12 @@ authoritative literal. Production `Settings`, DTOs, schemas, defaults,
 constants, validators, codecs, registries, and private algorithms may compose
 the application or annotate an actual value, but must not calculate the input
 boundary or oracle.
+
+Trace arranged values through Service and repository return types, not just
+direct imports in test functions. An arrange helper that builds test-owned
+external data returns a test-owned record or natural wire value, not a
+production DTO re-used for its ID, timestamp, or defaults. This does not ban
+types required by a supported invocation or annotations of actual results.
 
 For configuration-controlled behavior, bind the explicit override and its
 independent expected value together in parametrization or a test-owned immutable

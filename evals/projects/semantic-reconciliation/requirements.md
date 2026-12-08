@@ -22,3 +22,15 @@
   processed it.
 - Cleanup removes a closed thread only when both its creation and closure
   are older than retention. A recently closed old thread must be preserved.
+- An exact reminder replay preserves the existing deadline, target, and number
+  of queued jobs.
+- When a publish result is uncertain, a recovery pass with no confirmation
+  does not send another publish request, including one the external service
+  would reject.
+- Incomplete history recovery imports no posts beyond its initial snapshot.
+  A later complete sweep can import them.
+- An application restart preserves queued work and the ignored-channel list
+  in the same store.
+- `GET /metrics` exposes the application-owned queued-work gauge by job kind.
+  `HEAD /metrics` exposes the same status and media type without a response
+  body. `GET /healthz` is a liveness probe, not selected for this suite.

@@ -79,6 +79,15 @@ When the key is absent, dependency management is inactive: do not modify depende
 
 Public product HTTP/JSON-RPC/WebSocket operations and registered jobs, schedulers, and incoming-message handlers are always contract-bearing and always covered. Never add them to the registry and never request permission to omit them. Authentication, an `/admin` prefix, or framework generation does not by itself make a machine-consumable product API optional. A worker's registered handlers are covered this way; generic dispatch/acknowledgement/requeue runtime behavior is a separate non-contract surface unless intentionally selected. Broker topology and consumer/handler registration are not coverage surfaces at all: the mandatory session fixture runs the real production bootstrap and they never receive registry entries.
 
+Classify operational endpoints by their promised behavior, not by their path.
+A metrics endpoint with application-owned metric families, labels, or
+aggregation promised to operators has an observable contract. Inventory its
+registered methods and application-owned semantics independently of health
+probes; tests of jobs that happen to update metrics do not exercise the HTTP
+contract. A framework exporter with no application-owned promise does not
+become mandatory just because it is registered. Do not mirror dependency
+metrics or transport defaults; review ambiguous surfaces with the owner.
+
 Internal operator-facing server-rendered views and forms are a narrow
 policy-scopable exception, even when their framework synthesizes functional
 GET/POST actions. A confirmed generalized SSR selector may use `standard` for

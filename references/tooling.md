@@ -86,6 +86,13 @@ Deterministic checks now also flag three common semantic-support leaks when thei
 
 Neither bundled check imports project code, collects pytest, executes tests, or runs the project's own lint/type commands. The `audit` workflow invokes those separately when the environment and audit scope allow them; their results are evidence reconciled alongside, not hidden inside, `audit_suite.py`.
 
+Resolve `MOCK001`/`MOCK003` against the mutation's actual target, not its tool
+name. Scoped environment or temporary-working-directory setup may be valid
+when it only configures real composition and is restored; it is not permission
+to replace application code or time. Summarize equivalent cleared reminders
+by their common fixture/target, separately from confirmed findings and
+unresolved manual work.
+
 `SEM019` traces effective resource ownership through fixture dependencies and
 called factories/context managers: session infrastructure/migrations and one
 pytest-asyncio loop, per-case rollback/mutable state, and actual application and

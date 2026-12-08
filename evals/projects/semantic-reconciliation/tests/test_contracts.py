@@ -64,3 +64,37 @@ async def test_cleanup_keeps_new_thread(worker, recent_closed_thread, threads):
     await worker.cleanup()
 
     assert await threads.get_one(recent_closed_thread.id) == recent_closed_thread
+
+
+async def test_reminder_replay(client, pending_reminder, jobs):
+    await client.post("/reminder", action="short", card=pending_reminder.card_id)
+    await client.post("/reminder", action="short", card=pending_reminder.card_id)
+
+    assert {job.target for job in await jobs.get_many()} == {pending_reminder.card_id}
+
+
+async def test_uncertain_publication(worker, service, uncertain_reminder):
+    service.respond_without_confirmation()
+    service.reject_next_publish()
+
+    await worker.publish_reminder()
+
+    assert service.published_cards() == []
+
+
+async def test_history_catches_up(worker, service, posts):
+    service.add_post_during_first_page("later-post")
+
+    await worker.recover_history()
+    await worker.recover_history()
+
+    assert [post.id for post in await posts.get_many()] == [
+        "earlier-post",
+        "later-post",
+    ]
+
+
+async def test_reuses_running_application(worker, queued_job, jobs):
+    await worker.recover_history()
+
+    assert await jobs.get_one() == queued_job

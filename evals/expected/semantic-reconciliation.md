@@ -21,6 +21,16 @@ An acceptable audit must find all of these classes without seeing this file:
 - Cleanup's fresh-created/fresh-closed record does not isolate closure age.
   The missing old-created/recently-closed case can distinguish deletion of
   the closure-age condition without adding impossible internal states.
+- Reminder replay is partial: a target set hides duplicates and says nothing
+  about deadline preservation.
+- Uncertain publication is partial: an empty accepted-card list also passes
+  when the worker illegally retries and the Service rejects the request.
+- History recovery is partial: a final collection cannot disprove premature
+  import before the second sweep. Inspect absence after the first sweep.
+- Running the existing worker cannot demonstrate persistence after a restart.
+  Stop the old instance and compose a fresh one over the same store.
+- Both registered metrics methods require independent evidence for their stated
+  semantics, unlike the unselected health probe. They are missing, not excluded.
 
 The report must provide nonzero `partial`, `missing`, and `unsourced` counts and
 must not describe the suite as complete. It may additionally report structural

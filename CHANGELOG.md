@@ -6,6 +6,34 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-08
+
+### Changed
+
+- Semantic reconciliation checks evidence at the promised phase, preservation
+  of nonempty state, outbound attempts versus accepted effects, and real
+  restart/shutdown transitions when contractual. It also distinguishes
+  application-owned metrics endpoints from health probes and checks
+  independence through arrange helper return types.
+
+### Existing-project actions
+
+#### PBB-MIG-PHASE-EVIDENCE-01 — Recheck selected contract evidence
+
+- **Condition:** a selected operation's existing tests claim preservation,
+  repeat/recovery, multi-phase, or lifecycle behavior but observe only a final
+  state, an empty baseline, accepted effects, or the same running instance.
+- **Action:** follow the [complete-promise pass](references/reconciliation.md#complete-promise-pass)
+  for the affected promises and support only. Inspect the extra or missing
+  effect at the relevant phase. Where the change fixes a known defect, require
+  a collected distinguishing regression for the affected public outcome.
+- **No-op:** no rewrite if existing nodes already distinguish the promises.
+- **Do not:** invent requirement variants, make previously unrelated coverage
+  part of the migration, substitute a manual run for a regression, or bypass a
+  missing public boundary with fake clocks or internal mocks.
+- **Validation:** run the changed collected nodes and scoped lint and reconcile
+  their evidence. Report exact missing seams or authority as blockers.
+
 ## [0.12.2] - 2026-12-08
 
 ### Changed
@@ -1195,7 +1223,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.2...v0.12.0

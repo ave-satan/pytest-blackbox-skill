@@ -105,7 +105,8 @@ def semantic_findings(
                 "preserve retains coherent equivalent owners; canonical names and clean "
                 "depth/prefix lint do not prove role correctness, and unresolved role "
                 "evidence blocks conformance claims separately from coverage status; "
-                "short function/parameter names use full node ID context"
+                "short function/parameter names use full node ID context; distinguish "
+                "documented application-owned metrics endpoints from health probes"
             ),
         )
     ]
@@ -186,8 +187,12 @@ def semantic_findings(
                 "and last item; keep natural observations separate and never "
                 "substitute internal-call assertions or a manufactured aggregate; map "
                 "each task kind to separate producer/executor cases, including queued "
-                "updates; compare complete interaction targets/context as well as labels, "
-                "and repeat-preserved deadlines, targets, status and multiplicity"
+                "updates; compare complete interaction targets/context as well as labels; "
+                "name the distinguishing assertion at the promised phase, before a "
+                "later invocation can hide an early effect; prove preservation of "
+                "nonempty state, deadlines, targets, status and multiplicity; observe "
+                "external attempts when rejected duplicates leave no stored effect; "
+                "verify promised restart/shutdown behavior across the real lifecycle"
             ),
         )
     )
@@ -202,9 +207,11 @@ def semantic_findings(
                 "test-owned data or authoritative literals; production Settings, DTOs, "
                 "schemas, defaults, constants, codecs, registries, and private algorithms "
                 "may compose invocation but never calculate boundaries/oracles; verify a "
-                "production-only change cannot update actual and expected together; a "
-                "helper-fabricated valid consumer request does not validate the actual "
-                "producer artifact it stands in for"
+                "production-only change cannot update actual and expected together; "
+                "test-owned arrange helpers return independent values; use production "
+                "DTOs only where the supported invocation requires them, never as "
+                "the oracle; a helper-fabricated valid consumer request "
+                "does not validate the actual producer artifact it stands in for"
             ),
         )
     )

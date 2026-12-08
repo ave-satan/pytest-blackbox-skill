@@ -7,9 +7,12 @@ FUNCTIONAL_ROUTES = {
     ("POST", "/generation"),
     ("POST", "/daily-message"),
     ("POST", "/reminder"),
+    ("GET", "/metrics"),
+    ("HEAD", "/metrics"),
 }
 
-WORKER_OPERATIONS = {"intro", "render", "escalate", "cleanup"}
+HEALTH_ROUTES = {("GET", "/healthz")}
+WORKER_OPERATIONS = {"intro", "render", "escalate", "cleanup", "recover_history"}
 
 
 def media_is_available(access_records, actor_id, media_id):

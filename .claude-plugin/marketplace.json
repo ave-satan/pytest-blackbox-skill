@@ -10,7 +10,7 @@
       "source": {
         "source": "github",
         "repo": "ave-satan/pytest-blackbox-skill",
-        "ref": "v0.12.2"
+        "ref": "v0.12.3"
       },
       "description": "Black-box pytest contract testing workflows for Python services"
     }

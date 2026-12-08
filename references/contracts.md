@@ -63,6 +63,11 @@ exists and the new case is green, apply the unexpectedly-green investigation
 instead of manufacturing a failure. Never defer all business-case discovery
 until code is written or retrofit expectations to make the implementation pass.
 
+For a defect fix, the permanent regression must reproduce the affected public
+state and outcome, not only an adjacent path with the same error code. Reuse an
+existing collected case if it distinguishes the defect in that state; otherwise
+retain a new collected case. A one-off reproduction is diagnostic evidence.
+
 An entirely new importable job/worker/public symbol may initially produce a collection failure because the public symbol does not exist. Likewise, a new route or discriminator may make the whole matrix fail only with one coarse `404`/unregistered outcome. Treat either result as provisional evidence of missing registration, not evidence that the scenario oracles distinguish the behavior. Add only the approved real registration/composition skeleton, rerun, and obtain assertion-level red for the remaining response/artifact behavior before implementing it. Existing reachable boundaries should fail directly on their promised response or artifact.
 
 For a pure refactor, first demonstrate a green relevant baseline and preserve it; do not invent a failing test. For a test-only request, a confirmed application defect may remain red and must be reported instead of silently changing production. Chronology is execution evidence, not a final-tree property: do not add a policy marker, test-plan file, or pyproject key merely to claim test-first.
@@ -612,6 +617,9 @@ For every registered scheduler, prove the actual framework registration: observe
 When worker settlement is selected, every terminal policy needs a positive deterministic artifact. Success must prove acknowledgement/settlement (or equivalent non-redelivery state); an empty rejected/dead-letter queue alone is insufficient because an unacknowledged in-flight delivery produces the same absence. Expose the smallest typed test-owned projection supported by the broker/runtime boundary and keep raw delivery objects private.
 
 Health endpoints are the narrow opt-in operational exception. Cover them only when the coverage registry selects them. Under the standard layout put them directly under `tests/test_health/` as focused files such as `test_liveness.py` and `test_readiness.py`; do not add terminal operation directories or category files. These checks do not receive the product black-box contract matrix. Start the real composed application, invoke each probe in process, and assert only the probe's status/body and application-owned readiness classification. Do not use health checks to test PostgreSQL, Redis, RabbitMQ, S3, migrations, fixture bootstrap, retries, failure recovery, or dependency reliability.
+
+An application-owned metrics endpoint follows [ordinary HTTP operation
+ownership](configuration.md#coverage-registry), not the health exception.
 
 ## Errors and matchers
 
