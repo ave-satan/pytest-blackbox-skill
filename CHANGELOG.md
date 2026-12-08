@@ -6,6 +6,52 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-08
+
+### Added
+
+- `FIX006` reports explicit public support definitions in fixture-free modules
+  under `tests/fixtures/` in both checker modes. Mixed modules and unresolved
+  ownership remain subject to semantic review.
+
+### Changed
+
+- Upgrade reports the result and verification evidence for each migration
+  action. Semantic checks follow affected owners and reachable support even
+  outside the diff; a clean lint result alone cannot complete them.
+
+### Existing-project actions
+
+#### PBB-MIG-FIXTURE-OWNERSHIP-01 — Restore fixture and support ownership
+
+- **Condition:** check `tests/fixtures/` and fixture bindings serving selected
+  components, even if a prior upgrade left those files unchanged. Apply when
+  `FIX006` finds misplaced support, or inspection finds misplaced ordinary
+  code, a public bag of unrelated capabilities, or an injected/advanced clock
+  substituting for real time.
+- **Action:** use [fixture ownership](references/fixtures.md#ownership-and-dependency-direction)
+  and scoped `SEM011`/`SEM019`. Follow fixture dependencies, factories, returned
+  capabilities, and their consumers, including unchanged support files. Keep
+  pytest composition with fixtures; put ordinary implementations with their
+  actual owners. Split unrelated capabilities instead of moving a public bag
+  intact. For time-dependent cases, follow [real-time evidence](references/repositories.md#time-dependent-artifacts):
+  arrange relative to real time; use an existing public business date only
+  for the date/period input it represents, not as timestamp or TTL evidence.
+  If a necessary supported boundary is missing, report the affected cases
+  and the blocker.
+- **No-op:** no rewrite if affected graphs already have coherent owners,
+  purposeful fixture APIs, and real time evidence where applicable. Preserve
+  equivalent mature organization and legitimate private composition details.
+- **Do not:** rename a catch-all module to clear lint, relocate a synthetic
+  clock unchanged, or broaden the work to unrelated components. Do not change
+  production behavior or add a new composition seam without separate authority.
+- **Validation:** run scoped lint and focused collection/execution for changed
+  owners and consumers. Show what now owns each affected capability and which
+  time source the application and assertions actually use. Use structural
+  preservation evidence for pure moves; reconcile affected promises when state,
+  composition semantics, or expected truth changes. An unchecked branch or
+  missing boundary is not a successful migration.
+
 ## [0.12.0] - 2026-12-07
 
 ### Changed
@@ -1140,7 +1186,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.0...v0.11.1

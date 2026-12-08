@@ -261,7 +261,15 @@ def evaluate(projects: Path, scratch: Path, mode: str) -> None:
 
     violated = check(roots["static-checks"])
     actual_codes = {finding.code for finding in violated.diagnostics}
-    expected_codes = {"BOUND001", "LOOP003", "MIG001", "ORC001", "TIME002", "WAIT003"}
+    expected_codes = {
+        "BOUND001",
+        "FIX006",
+        "LOOP003",
+        "MIG001",
+        "ORC001",
+        "TIME002",
+        "WAIT003",
+    }
     assert expected_codes <= actual_codes, (
         f"missing expected diagnostics: {expected_codes - actual_codes}"
     )
@@ -298,6 +306,21 @@ def evaluate(projects: Path, scratch: Path, mode: str) -> None:
     )
     assert locations(violated, "LOOP003") == loop_locations, violated.diagnostics
     assert locations(violated, "BOUND001") == boundary_locations, violated.diagnostics
+    fixture_ownership_locations = Counter(
+        {
+            ("tests/fixtures/bot.py", 9): 1,
+            ("tests/fixtures/clock.py", 5): 1,
+            ("tests/fixtures/helpers.py", 1): 1,
+        }
+    )
+    assert locations(violated, "FIX006") == fixture_ownership_locations, (
+        violated.diagnostics
+    )
+    assert all(
+        finding.severity == "ERROR"
+        for finding in violated.diagnostics
+        if finding.code == "FIX006"
+    )
 
     clean = check(roots["static-clean"])
     unexpected = expected_codes & {finding.code for finding in clean.diagnostics}
@@ -305,6 +328,7 @@ def evaluate(projects: Path, scratch: Path, mode: str) -> None:
 
     scoped = check(roots["static-checks"], (Path("tests/test_api/bot.py"),))
     assert locations(scoped, "BOUND001") == boundary_locations, scoped.diagnostics
+    assert not locations(scoped, "FIX006"), scoped.diagnostics
     assert locations(scoped, "LOOP003") == Counter({("pyproject.toml", 1): 2}), (
         scoped.diagnostics
     )
@@ -319,6 +343,12 @@ def evaluate(projects: Path, scratch: Path, mode: str) -> None:
             if location[0] != "tests/test_api/test_module_loop.py"
         }
     ), scoped.diagnostics
+
+    scoped = check(roots["static-checks"], (Path("tests/fixtures"),))
+    assert locations(scoped, "FIX006") == fixture_ownership_locations, (
+        scoped.diagnostics
+    )
+    assert not locations(scoped, "BOUND001"), scoped.diagnostics
 
     # Non-session defaults alone do not prove an asyncio suite: isolate sync and
     # AnyIO fixtures/tests from the positive asyncio examples above.

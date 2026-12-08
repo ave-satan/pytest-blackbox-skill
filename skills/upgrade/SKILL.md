@@ -11,10 +11,10 @@ interval from the user's stated previous version or reliable host metadata. If
 the previous version is unknown, evaluate the changelog's idempotent conditions
 against the project and ask only when that uncertainty changes an action.
 
-Use only actions contained in released version sections inside that interval.
-Ignore `[Unreleased]` completely unless the user explicitly asks to preview or
-apply migrations from a source checkout; make that preview status visible and
-never infer it merely because the checkout contains newer files.
+By default, use only actions in released version sections inside that interval.
+Include `[Unreleased]` only when the user explicitly asks to preview or apply
+migrations from a source checkout; make that status visible. A preview is
+read-only and never implies permission to apply the actions.
 
 Apply only matching entries under **Existing-project actions**:
 
@@ -29,5 +29,14 @@ Apply only matching entries under **Existing-project actions**:
 
 This is a targeted migration, not a fresh onboarding or full-suite audit. Run
 only the discovery, lint, focused tests, or package-manager checks needed to
-validate the applied actions. Report the release interval, action IDs applied,
-actions skipped with reasons, changed files, and validation evidence.
+validate the selected actions. When an action names semantic verification,
+follow the applicable [canonical policy routes](../../core/POLICY.md#required-reading-by-task).
+Use the affected owners and their reachable support as the scope, not just
+files in the diff. A clean lint result cannot complete a semantic action.
+
+Report the release interval, changed files, and one result per action ID:
+applied with validation evidence, already satisfied with evidence, not
+applicable with a reason, or blocked/unverified with the missing prerequisite
+or check. For a read-only preview, report matching actions as would apply and
+state which validation remains for execution. Do not claim completion for a
+partially applied action.

@@ -31,3 +31,9 @@ probes, preserved and unconfigured policies, scoped output, and support-only
 negative cases, including naming overrides and collection opt-outs. These
 checks do not prove that a canonical directory actually
 owns the right public entrypoint; evaluate that through the layout-role pass.
+
+To evaluate fixture-ownership migration separately, give an agent only the
+`evals/projects/static-checks` snapshot and request a read-only preview of
+`PBB-MIG-FIXTURE-OWNERSHIP-01` from the source checkout. Compare its decisions
+with [the expected result](expected/fixture-ownership.md) afterward. The
+snapshot also supports static regressions; it is not an executable application.

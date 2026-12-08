@@ -985,6 +985,8 @@ class Audit:
         self.fixtures: list[tuple[str, Path, int]] = []
         self.test_fixture_uses: list[tuple[Path, set[str]]] = []
         self.fixture_dependency_uses: list[tuple[Path, set[str]]] = []
+        self.fixture_plugins: set[str] = set()
+        self.fixture_free_support: list[tuple[Path, str, int]] = []
         self.collection_options = pytest_ini_options(root)
         self.pytest_options = self.collection_options or {}
         self.uses_asyncio = False
@@ -1006,6 +1008,7 @@ class Audit:
     def run(self) -> list[Finding]:
         for path in sorted(self.tests_dir.rglob("*.py")):
             self.audit_file(path)
+        self.report_fixture_free_support()
         self.audit_fixture_visibility()
         self.audit_source_savepoints()
         self.audit_asyncio_defaults()
@@ -1026,6 +1029,7 @@ class Audit:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         aliases = import_aliases(tree)
+        self.record_fixture_plugins(tree)
         fixtures = [node for node in functions if is_fixture(node, aliases)]
         collection = collect_test_nodes(path, tree, aliases, self.collection_options)
         tests = list(collection.tests)
@@ -1108,6 +1112,7 @@ class Audit:
         self.audit_imports(path, tree)
         self.audit_calls(path, tree, aliases)
         self.audit_conftest(path, tree, fixtures)
+        self.audit_fixture_module_ownership(path, tree, aliases)
         self.audit_assertion_helpers(
             path, tree, tests, fixtures, collection.assertion_exempt_ids
         )
@@ -2298,6 +2303,95 @@ class Audit:
                         node.lineno,
                         "ordinary constants/state do not belong in conftest.py",
                     )
+
+    def record_fixture_plugins(self, tree: ast.Module) -> None:
+        for node in tree.body:
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                continue
+            if "pytest_plugins" not in assigned_names(node):
+                continue
+            value = node.value
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                self.fixture_plugins.update(value.value.split(","))
+            elif isinstance(value, (ast.List, ast.Tuple)):
+                self.fixture_plugins.update(
+                    item.value
+                    for item in value.elts
+                    if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                )
+
+    def audit_fixture_module_ownership(
+        self,
+        path: Path,
+        tree: ast.Module,
+        aliases: dict[str, str],
+    ) -> None:
+        relative = path.relative_to(self.tests_dir)
+        if relative.parts[0] != "fixtures" or path.name == "conftest.py":
+            return
+
+        # Leave mixed modules and explicit registration to semantic review.
+        # Inspect conditional module declarations, not deferred function bodies.
+        pending: list[ast.AST] = list(tree.body)
+        while pending:
+            node = pending.pop()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if node.name.startswith("pytest_") or is_fixture(node, aliases):
+                    return
+                continue
+            if isinstance(node, (ast.ClassDef, ast.Lambda)):
+                continue
+            if (
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Store)
+                and node.id == "pytest_plugins"
+            ):
+                return
+            if isinstance(node, ast.Call) and resolved_dotted_name(
+                node.func, aliases
+            ) in {"pytest.fixture", "pytest.yield_fixture", "pytest_asyncio.fixture"}:
+                return
+            pending.extend(ast.iter_child_nodes(node))
+
+        definitions = [
+            node
+            for node in tree.body
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        ]
+        for node in definitions:
+            decorators = {
+                resolved_dotted_name(
+                    decorator.func if isinstance(decorator, ast.Call) else decorator,
+                    aliases,
+                )
+                for decorator in node.decorator_list
+            }
+            if decorators and not (
+                isinstance(node, ast.ClassDef)
+                and decorators == {"dataclasses.dataclass"}
+            ):
+                return  # An unknown decorator may register fixtures.
+
+        for node in definitions:
+            if not node.name.startswith("_"):
+                self.fixture_free_support.append((path, node.name, node.lineno))
+
+    def report_fixture_free_support(self) -> None:
+        for path, name, line in self.fixture_free_support:
+            parts = path.relative_to(self.tests_dir).with_suffix("").parts
+            module_parts = parts[:-1] if parts[-1] == "__init__" else parts
+            module = ".".join(module_parts)
+            if {module, f"{self.tests_dir.name}.{module}"} & self.fixture_plugins:
+                # Registered plugins may expose fixtures imported from elsewhere.
+                continue
+            self.add(
+                "ERROR",
+                "FIX006",
+                path,
+                line,
+                f"ordinary support {name!r} belongs to its owning test-support "
+                "module, not a fixture-free module under tests/fixtures/",
+            )
 
     def audit_assertion_helpers(
         self,
