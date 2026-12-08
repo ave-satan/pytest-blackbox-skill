@@ -218,7 +218,9 @@ prevents retention deletion, make other age conditions eligible for deletion;
 otherwise an old-root filter can mask a missing close-time guard. Apply the
 same reasoning to membership, time ordering, identity, and lifecycle guards.
 For contractual inclusive time/calendar boundaries, distinguish equality and
-the nearest meaningful value on either side at the public resolution. Cover
+the nearest meaningful value on either side at the public resolution. Apply
+[Time-dependent artifacts](repositories.md#time-dependent-artifacts) to separate
+ordinary dated state from wall-clock decisions and report blocked cases. Cover
 each accepted action whose result differs, not merely its unauthorized variant.
 An unavailable authority source is a separate outcome from a confirmed denial
 when the contract promises fail-closed behavior. Dependency failures with

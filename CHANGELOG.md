@@ -6,6 +6,15 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-08
+
+### Changed
+
+- Time guidance separates incidental arrange dates, generated timestamps, and
+  calendar decisions. Express routine state through repositories/builders and
+  keep contractual boundaries explicit. A separately approved calendar-policy
+  check outside the black-box suite cannot discharge a blocked worker contract.
+
 ## [0.12.1] - 2026-12-08
 
 ### Added
@@ -1186,7 +1195,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.11.1...v0.11.2

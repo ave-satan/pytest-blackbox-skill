@@ -90,7 +90,8 @@ Neither bundled check imports project code, collects pytest, executes tests, or 
 called factories/context managers: session infrastructure/migrations and one
 pytest-asyncio loop, per-case rollback/mutable state, and actual application and
 database clock sources. A session-scoped factory may still rebuild resources
-per case; an injected advancing clock is not real timestamp/TTL evidence.
+per case. Distinguish dated test data from a replacement for the application
+clock and resolve calendar blockers using [Time-dependent artifacts](repositories.md#time-dependent-artifacts).
 `SEM006`/`SEM014`/`SEM015` additionally distinguish regression nodes from manual
 probes, isolate decisive conditions, and map each asynchronous task kind to
 producer and executor artifacts. Generated control targets/context must be

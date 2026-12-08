@@ -218,7 +218,29 @@ Matcher constructor validation compares only constraints the caller supplied. Ne
 
 ## Time-dependent artifacts
 
-Never freeze/patch time or use `freezegun`. A synthetic, injected, accelerated, or manually advanced clock/calendar is the same bypass when it replaces real execution-time evidence; a supported injection seam or a typed `Clock` does not make it acceptable. Do not combine a fake application clock with real database `now()`/TTL timestamps and call the result a real-time test, or classify such a clock as an observationally neutral performance double. Capture a real interval around the public operation, then retrieve the artifact through its repository:
+Distinguish time used to **arrange state**, time **produced by the operation**,
+and time that **decides the outcome**.
+
+- If the case needs only a state such as overdue, expired, or older than
+  another record, express it through the owning repository or input builder
+  (for example, `await reminder_repository.create_overdue()`). Compute fresh
+  relative dates during arrange; fixed historical inputs are fine if they
+  stay valid for the case. Avoid repeated incidental date arithmetic, and
+  do not call another application operation to age or prepare records.
+- If the date, ordering threshold, or calendar boundary is what the case
+  distinguishes, keep the decisive input values, timezone when relevant,
+  and expected outcomes visible in the test or its parameter rows. Helpers
+  may encode those inputs, not choose or hide the values under test.
+- Check the precision, interval, or order promised by a generated timestamp
+  where that promise is covered. Do not repeat the same timing assertions in
+  unrelated variations; preserve required fields and constraints in the
+  primary comparison.
+
+Never replace the application's or storage's real clock with a frozen,
+patched, simulated, or manually advanced clock. A supported injection seam
+does not make the substitute real or observationally neutral. For timestamps
+generated during invocation, capture a real interval around the public
+operation, then retrieve the artifact through its repository:
 
 ```python
 started_at = datetime.now(UTC)
@@ -232,9 +254,27 @@ assert started_at <= actual_created.created_at <= finished_at
 
 Capture the lower bound during arrange as close as practical to invocation and the upper bound immediately after completion, before slow inspection. Use timezone-aware values, normalize database precision only when contractual, and compare interval/order rather than exact `now()`. Do not hide the artifact read in a test-local helper.
 
-An explicit business date is different from the clock. When the supported public operation accepts a date/period/as-of input, pass that value visibly and arrange matching state through repositories; it does not replace the real clock for generated timestamps, deadlines, or TTL evidence. Trace each asserted time value to its actual source and semantics, including transaction-stable database time where relevant, rather than assuming every `now()` means invocation time. Report a missing supported boundary or incompatible contract instead of introducing a clock opt-in or unexplained interval slack.
+Trace the asserted value to its actual source, including transaction-stable
+database time. If the contract derives a deadline from an input or a confirmed
+external timestamp, compare against that value and the independently specified
+rule, not an invocation interval. A supported public date/period/as-of input
+is valid case data, not a way to replace the application clock or to supply
+evidence for unrelated timestamps or TTLs.
 
-Apply the same rule to absolute expiration/deadline values and relative TTLs. For a configured duration `ttl`, an application-produced absolute expiry normally satisfies:
+If a wall-clock branch (for example, the last allowed minute of a working
+window) cannot be selected through a supported boundary, changing the age of
+a record is not a substitute. Report the exact blocked cases. Do not wait
+for the right time of day, make tests depend on when CI runs, or add a test-only
+`now=` input. With separate explicit approval, a focused check **outside the
+black-box suite** may exercise a pure calendar policy with explicit date/time
+inputs. Check the policy's use and effects separately through the real
+application wherever deterministic evidence is available. The policy check
+does not prove that the worker applies the rule or close a blocked black-box
+case; there is no configuration exemption or permission to fake clocks.
+
+Apply real-time bounds to expirations and TTLs measured from the operation.
+For a configured duration `ttl`, an expiry based on the time of invocation
+normally satisfies:
 
 ```python
 assert started_at + ttl <= created.expires_at <= finished_at + ttl
