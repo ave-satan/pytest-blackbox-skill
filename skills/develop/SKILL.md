@@ -1,6 +1,6 @@
 ---
 name: develop
-description: Implement or change Python application behavior through a contract-first, test-first black-box pytest workflow. Use whenever the user asks to build or fix an HTTP, JSON-RPC, or WebSocket API, job, scheduler, worker, message handler, or observable integration, even when tests are not mentioned explicitly. Do not use for test-only coverage, test-suite repair, pure refactoring, or read-only review/audit.
+description: Implement or change Python application behavior through a contract-first, test-first black-box pytest workflow. Use whenever the user asks to build or fix an HTTP, JSON-RPC, or WebSocket API, CLI command, job, scheduler, worker, message handler, or observable integration, even when tests are not mentioned explicitly. Do not use for test-only coverage, test-suite repair, pure refactoring, or read-only review/audit.
 ---
 
 # Develop With Pytest Blackbox

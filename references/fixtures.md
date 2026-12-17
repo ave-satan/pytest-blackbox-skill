@@ -171,7 +171,7 @@ Generated values are ordinary arrange-time function calls, never fixtures. A fix
 
 ## Application and API clients
 
-For an [external target](configuration.md#external-targets), bind a private HTTP transport to the verified isolated endpoint instead of constructing the application or binding its database. Reuse typed domain clients for prerequisite operations, the tested action and public reads. Keep URLs, authentication and wire mechanics out of test bodies. Preserve status, headers and payload when relevant, including expected errors. Share immutable factories and safe pools, not mutable actor sessions. Bound network I/O; do not retry the tested request.
+For an [external target](configuration.md#external-targets), bind a private HTTP or WebSocket transport to the verified isolated endpoint instead of constructing the application or binding its database. Reuse typed domain clients for the tested action, public reads and necessary public-mode prerequisites. Keep URLs, authentication and wire mechanics out of test bodies. Preserve status, headers and payload when relevant, including expected errors. Share immutable factories and safe pools, not mutable actor sessions. Bound network I/O; do not retry the tested request.
 
 Give application lifecycle, surface HTTP mechanics, and pytest composition one owner each. In a new standard-layout suite use:
 
@@ -249,7 +249,7 @@ async def authorized_api_client(
         yield client
 ```
 
-Use distinct unauthorized and authorized client instances. For in-process targets share the application and transaction. For these in-process clients prepare identity/session/token/cookie state through private fixtures and repositories without calling registration/login endpoints. Apply credentials through the application's real authorization mechanism; do not mock authorization or mutate `api_client` into the authorized client.
+Use distinct unauthorized and authorized client instances. For in-process targets share the application and transaction. With direct state access prepare identity/session/token/cookie state through private fixtures and repositories without calling registration/login endpoints. Apply credentials through the application's real authorization mechanism; do not mock authorization or mutate `api_client` into the authorized client.
 
 The `database_connection` argument above represents a production-owned composition hook; use the application's supported equivalent. In a SQLAlchemy project it accepts or binds the outer `Connection`/`AsyncConnection` matching the project's concurrency model, while production code internally creates and uses its normal ORM sessions on that connection. Test functions and test support then never import, request, construct, configure, or operate SQLAlchemy `Session`/`AsyncSession` objects or session factories; repositories use Core statement APIs. Another database stack uses its own supported low-level rollback binding and query API. If the application lacks any such boundary, report the blocker and request separate authorization to add/refactor a general production seam; never define a test-only ORM/provider solely for the suite.
 
@@ -263,9 +263,11 @@ Every in-process async transport/runner adapter waits on both sides of its compl
 
 ## Worker, job, and consumer composition
 
-Give every non-HTTP runtime one production-owned public composition boundary analogous to `create_app(...)`. The boundary builds the real handler registry, production sessions, broker adapters, and internal runtime from explicit public configuration and injected case resources. Test support may invoke the returned public process-one/handle/run-once capability, but it never assembles the registry or handler graph itself.
+For external execution invoke the deployed command, scheduler, job or broker route through a domain runner or Publisher. Require a supported completion signal and no competing consumer. Do not recreate the handler graph, drive internal entrypoints or assume an in-process delivery hook. See [environment lifecycle](infrastructure.md#environment-lifecycle) for CLI safeguards.
 
-Pass the outer test rollback binding into this boundary—for SQLAlchemy, the `Connection`/`AsyncConnection`. Production code may create and use its normal ORM sessions internally. Never read `_application.state.*`, retrieve or pass a production session factory, instantiate an internal handler/runtime directly, or reproduce the task-type-to-handler mapping in tests.
+For in-process execution give every non-HTTP runtime one production-owned public composition boundary analogous to `create_app(...)`. The boundary builds the real handler registry, production sessions, broker adapters, and internal runtime from explicit public configuration and injected case resources. Test support may invoke the returned public process-one/handle/run-once capability, but it never assembles the registry or handler graph itself.
+
+For ordinary in-process database cases pass the outer test rollback binding into this boundary—for SQLAlchemy, the `Connection`/`AsyncConnection`. Production code may create and use its normal ORM sessions internally. Never read `_application.state.*`, retrieve or pass a production session factory, instantiate an internal handler/runtime directly, or reproduce the task-type-to-handler mapping in tests.
 
 For an incoming-message contract, the test-owned Publisher sends one independently encoded message through the real broker route. Prefer a composed production run-once/process-one boundary that consumes from that route itself. If the supported boundary accepts an unacknowledged delivery, a private DeliverySource retrieves and hands it over. The test sees only a domain client method such as `process_delete(...)`, never the raw delivery, channel, queue, runtime, handler, or registry.
 
@@ -282,7 +284,7 @@ Use the widest safe scope:
 - expose a thin function-scoped public fixture that binds the shared bootstrap to the current `_database_transaction`, derived `settings`, isolated namespace, or per-case state and resets any mutable surface in teardown;
 - create a fully isolated function-scoped actor/runtime only when the case mutates that actor/runtime, tests its creation/lifecycle, or requires behavior-affecting configuration incompatible with the shared instance.
 
-Persisted identities/actors, authorization sessions and credentials, Redis sessions, mutable clients, workers/consumers, prepared jobs, and baseline application records are case state and remain function-scoped inside the current transaction or isolated namespace. Prepare them once per test through repositories and fixtures. Never invoke login, registration, token, startup, or another public application operation merely to bootstrap them.
+Persisted identities/actors, authorization sessions and credentials, Redis sessions, mutable clients, workers/consumers, prepared jobs, and baseline application records are case state and remain function-scoped inside the current transaction or isolated namespace. With direct access prepare them once per test through repositories and fixtures, never by invoking neighboring operations. With public access a private fixture may invoke a necessary public prerequisite such as login once and reuse its result. Do not exercise login as setup when login itself is under test.
 
 Maximize the scope of stateless preparation, not necessarily the scope of the fixture requested by a test. A cheap function-scoped facade over a session-scoped factory/bootstrap is preferable to repeating expensive construction or leaking mutable state between cases.
 

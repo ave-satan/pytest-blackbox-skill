@@ -6,6 +6,7 @@ Use this as an evaluation index, not a second policy copy. Read every applicable
 
 Read [configuration.md](configuration.md): policy levels, complete schema/defaults, O dependencies, coverage registry, safe discovery, drift, and mature/monorepo rules.
 
+- Is execution independent from state access? Verify the effective pair, including contractual versus private storage, reset, and public prerequisites, across every selected protocol.
 - Is the governing policy/temporary boundary explicit and are active choices respected?
 - Were mandatory surfaces distinguished from valid SSR/non-contract exclusions and actual conflicts surfaced?
 - Were consent, install destination, invalid-policy handling, and legacy-scope boundaries preserved?

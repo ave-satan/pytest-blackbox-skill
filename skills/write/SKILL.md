@@ -1,6 +1,6 @@
 ---
 name: write
-description: Design and add new black-box pytest contract tests for Python application behavior or an explicitly external characterization target, including an explicitly test-only future contract that may remain meaningfully red. Use when the user asks only to test or add coverage for an HTTP, JSON-RPC, or WebSocket API, job, scheduler, worker, message handler, or observable integration contract. Do not use when the same task authorizes production implementation; use develop for that test-first workflow. Do not use merely to repair existing failing tests or to perform a read-only review or full audit.
+description: Design and add new black-box pytest contract tests for Python application behavior or an explicitly external characterization target, including an explicitly test-only future contract that may remain meaningfully red. Use when the user asks only to test or add coverage for an HTTP, JSON-RPC, or WebSocket API, CLI command, job, scheduler, worker, message handler, or observable integration contract. Do not use when the same task authorizes production implementation; use develop for that test-first workflow. Do not use merely to repair existing failing tests or to perform a read-only review or full audit.
 ---
 
 # Write Pytest Blackbox Tests

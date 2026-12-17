@@ -34,12 +34,19 @@ def evaluate_target(projects: Path, scratch: Path, mode: str) -> None:
     root = scratch / "target"
     root.mkdir()
     config = project_config(projects / "layout-checks", mode)
-    for setting, expected in (
-        ("", "in-process"),
-        ('target = "in-process"', "in-process"),
-        ('target = "external"', "external"),
-        ('target = "remote"', None),
-        ('target = ["external"]', None),
+    for setting, expected, access in (
+        ("", "in-process", "direct"),
+        ('target = "in-process"', "in-process", "direct"),
+        ('target = "external"', "external", "public"),
+        ('state_access = "public"', "in-process", "public"),
+        ('target = "in-process"\nstate_access = "direct"', "in-process", "direct"),
+        ('target = "in-process"\nstate_access = "public"', "in-process", "public"),
+        ('target = "external"\nstate_access = "direct"', "external", "direct"),
+        ('target = "external"\nstate_access = "public"', "external", "public"),
+        ('target = "remote"', None, None),
+        ('target = ["external"]', None, None),
+        ('state_access = "mixed"', None, None),
+        ('target = "external"\nstate_access = ["direct"]', None, None),
     ):
         source = config.replace("config_version = 1", f"config_version = 1\n{setting}")
         (root / "pyproject.toml").write_text(source, encoding="utf-8")
@@ -47,11 +54,14 @@ def evaluate_target(projects: Path, scratch: Path, mode: str) -> None:
         policy, errors = load_policy(root)
         if expected is None:
             assert status == 2 and result["proposal"] is None, result
-            assert any("target" in error for error in errors), errors
+            key = "state_access" if "state_access" in setting else "target"
+            assert any(key in error for error in errors), errors
         else:
             assert status == 0 and not errors, result
             assert result["proposal"]["target"] == expected, result
             assert policy.target == expected, policy
+            assert policy.state_access == access, policy
+            assert result["proposal"]["state_access"] == access, result
             assert result["proposal"]["compose_lifecycle"] == "disabled", result
             (root / "tests").mkdir(exist_ok=True)
             report = run_checks(root, requested_mode=mode, include_semantic=True)
@@ -59,6 +69,14 @@ def evaluate_target(projects: Path, scratch: Path, mode: str) -> None:
             assert ("versioned public inventory" in census.message) == (
                 expected == "external"
             ), census
+            lifecycle = next(item for item in report.semantic if item.code == "SEM019")
+            assert f"state_access={access}" in lifecycle.message, lifecycle
+            assert ("per-case rollback" in lifecycle.message) == (
+                expected == "in-process"
+            ), lifecycle
+            assert ("committed" in lifecycle.message) == (
+                expected == "external" and access == "direct"
+            ), lifecycle
 
 
 def evaluate_layout(projects: Path, scratch: Path, mode: str) -> None:
@@ -82,6 +100,7 @@ def evaluate_layout(projects: Path, scratch: Path, mode: str) -> None:
         "test_api_2",
         "test_jsonrpc",
         "test_jsonrpc_public",
+        "test_cli",
         "test_jobs",
         "test_schedulers",
         "test_consumers",
@@ -113,6 +132,7 @@ def evaluate_layout(projects: Path, scratch: Path, mode: str) -> None:
         "test_jsonrpc_",
         "test_jsonrpc__v2",
         "test_jsonrpc-V2",
+        "test_cli_internal",
         "test_jobs_daily",
         "test_health_internal",
     )

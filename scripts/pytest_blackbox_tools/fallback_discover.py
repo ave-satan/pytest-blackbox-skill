@@ -265,10 +265,11 @@ def discover(root: Path) -> dict[str, Any]:
     tool = pyproject.get("tool")
     configured = isinstance(tool, Mapping) and "pytest-blackbox" in tool
     policy_errors: list[str] = []
+    effective = Policy()
     if configured:
         from .fallback_audit import load_policy
 
-        _, policy_errors = load_policy(root)
+        effective, policy_errors = load_policy(root)
     raw_policy = (
         tool.get("pytest-blackbox") if configured and isinstance(tool, Mapping) else {}
     )
@@ -289,7 +290,8 @@ def discover(root: Path) -> dict[str, Any]:
     ]
     proposal = {
         "config_version": 1,
-        "target": Policy.target,
+        "target": effective.target,
+        "state_access": effective.state_access,
         "layout": layout["suggested"],
         "prefer_test_classes": True,
         "test_concurrency": False,
@@ -363,9 +365,14 @@ def discover(root: Path) -> dict[str, Any]:
         "manual_confirmation": [
             "nearest pyproject ownership when nested_pyprojects contains another candidate",
             (
-                "isolated HTTP target, public setup/reset and downstream containment"
-                if policy.get("target") == "external"
+                "isolated external target, public protocols, reset and downstream containment"
+                if effective.target == "external"
                 else "external characterization requires explicit target opt-in"
+            ),
+            (
+                "public prerequisites and contractual outputs only; no private state access"
+                if effective.state_access == "public"
+                else "authorized isolated state repositories and cleanup"
             ),
             "infrastructure provider availability and protocol compatibility",
             "generalized policy-scopable coverage registry, including operator SSR",

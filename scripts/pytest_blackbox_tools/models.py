@@ -18,6 +18,13 @@ class Policy:
     dependency_group: str | None = None
     coverage_rules: tuple[tuple[str, str], ...] = ()
     target: str = "in-process"
+    configured_state_access: str | None = None
+
+    @property
+    def state_access(self) -> str:
+        if self.configured_state_access is not None:
+            return self.configured_state_access
+        return "public" if self.target == "external" else "direct"
 
 
 @dataclass(frozen=True, order=True)

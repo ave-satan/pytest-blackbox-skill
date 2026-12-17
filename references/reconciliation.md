@@ -54,6 +54,8 @@ presence alone never justifies a new promise or broader task scope.
 
 ## Authority boundary
 
+Reconcile setup and observation against the effective [state access](configuration.md#external-targets), not the transport name. A public broker input may arrange a public-mode RPC case; it is not evidence that the consumer itself is covered.
+
 For [external characterization](configuration.md#external-targets), use the
 versioned public inventory in place of unavailable registrations. State any
 inventory limitation; do not infer full coverage from reachable examples.

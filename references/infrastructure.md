@@ -25,6 +25,16 @@ Do not create a generic `test_application/` startup/smoke group either. Applicat
 
 ## Environment lifecycle
 
+For a public CLI use its programmatic entrypoint in process. When the
+external contract is a command, its real executable or documented container
+invocation is the boundary, not a substitute for a library. Keep the runner
+private behind a typed capability, with explicit argv, fixed executable,
+isolated working directory and environment, no shell interpolation, and
+cleanup on failure. Preserve expected nonzero status, stdout and stderr;
+surface launch failures separately. This permits neither arbitrary shell
+commands nor implicit Compose management. For workers use the supported
+execution mechanism; a launch alone does not prove a completed effect.
+
 Isolate mutable **state**, not necessarily infrastructure. Reuse expensive stateless bootstrap at session/worker scope. For external characterization, prefer an existing isolated deployment with a fresh tenant or namespace per case, or a supported deterministic reset of an exclusively owned sandbox. Keep provisioning private; do not rebuild a stack per test by default. If a stronger boundary is needed, identify the leaking resource and compare startup, setup, reset and total suite cost before choosing it. Compose remains a separate explicit choice.
 
 Verify the external isolation/reset mechanism via public reads or lifecycle guarantees, including partial setup failure; avoid redundant per-test probes. Check repeat runs and changed order for leaks; account for parallel workers and delayed effects. Delete only test-owned data. A failed reset must surface and prevent further reuse of the dirty environment. If no safe reset or fresh isolated state is available, report a blocker.
@@ -63,9 +73,19 @@ Teardown reverses ownership safely in `yield`/`finally`: stop applications/backg
 
 Keep reusable implementation in focused `tests/environment/database.py`, `migrations.py`, `redis.py`, `broker.py`, `storage.py`, and `settings.py`; keep fixture orchestration in `tests/fixtures/`.
 
-Use Python/library/service APIs first. An enabled project-owned Compose lifecycle permits its dedicated lifecycle CLI under the wrapper safeguards below, not arbitrary exec/run commands. Otherwise a subprocess is an opt-in last resort only after confirming no equivalent API exists. Localize it under `tests/environment/`, pass arguments without shell pipelines, validate exit status, return a typed result, guarantee cleanup, and report the exact limitation. Migrations never use this exception when the framework exposes an in-process API.
+Use Python/library/service APIs first. An enabled project-owned Compose lifecycle permits its dedicated lifecycle CLI under the wrapper safeguards below, not arbitrary exec/run commands. Outside that lifecycle and the public CLI boundary above, a subprocess is an opt-in last resort only after confirming no equivalent API exists. Localize it under `tests/environment/`, pass arguments without shell pipelines, validate exit status, return a typed result, guarantee cleanup, and report the exact limitation. Migrations never use this exception when the framework exposes an in-process API.
 
 ## Migrations and database transactions
+
+For external targets do not run the in-process lifecycle below. With direct
+access use function-scoped repository adapters with short transactions on
+isolated test resources. Commit setup before dispatch; inspect in a fresh
+transaction after deterministic completion. A local rollback cannot undo
+external writes. Stop producers/consumers before resetting owned state,
+including on failure; quarantine dirty resources. Committed visibility across
+processes is not concurrency opt-in. Public access permits no private case
+queries. In-process public mode keeps fixture-owned bootstrap and rollback,
+without exposing private stores to arrange or assertions.
 
 Run migrations in process. For Alembic, use its Python command API:
 
@@ -201,7 +221,9 @@ The onboarding choice controls the backend:
 
 All modes expose the same project-owned domain Service API to tests. Backend URLs, container handles, interceptors, and mock-server administration remain private fixtures. Choosing Testcontainers here does not imply Docker Compose or permit replacing internal state dependencies with semantically weaker mocks.
 
-In interception mode, use the production client's matching network tool: for `aiohttp`, create one private function-scoped `_external_http` fixture backed by `aioresponses`. For every external system/protocol, create an ordinary focused Service under `tests/services/` and expose it through a public function-scoped fixture.
+For external targets verify containment at the actual outbound boundary before invoking the target. An interceptor installed in pytest alone cannot protect another process. Use approved network-level interception or confirm a reachable mock-server backend; block affected cases if containment is unavailable.
+
+For in-process interception, use the production client's matching network tool: for `aiohttp`, create one private function-scoped `_external_http` fixture backed by `aioresponses`. For every external system/protocol, create an ordinary focused Service under `tests/services/` and expose it through a public function-scoped fixture.
 
 In mixed mode, assign the backend once per domain integration in fixture composition. The same Service must use that backend in every case; never parameterize or switch it to create test variations. Different Services used by one test may use different backends. Do not add a per-Service map to `pyproject.toml`: the project-wide policy records that mixing is intentional, while the typed fixture graph makes each assignment visible and reviewable.
 

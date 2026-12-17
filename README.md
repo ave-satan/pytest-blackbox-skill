@@ -7,7 +7,7 @@ Black-box pytest contract testing workflows for Codex and Claude Code.
 Pytest Blackbox helps coding agents discover, lint, develop test-first, write,
 repair, review, upgrade, and audit Python contract tests through public
 application boundaries.
-It is designed for HTTP, JSON-RPC, and WebSocket APIs, jobs, schedulers,
+It is designed for HTTP, JSON-RPC, and WebSocket APIs, CLI commands, jobs, schedulers,
 workers, message handlers, databases, caches, object stores, brokers, and
 outbound HTTP integrations.
 
@@ -59,9 +59,10 @@ assessment without edits. The static CLI never repairs files. Its review
 tasks are questions, not confirmed defects. See [finding resolution](references/resolution.md)
 for how prior decisions are recorded and revalidated.
 
-The default target runs in process. To capture behavior before replacing an
-opaque HTTP application, explicitly select [external characterization](references/configuration.md#external-targets).
-This changes transport and state isolation, not which observations are requirements.
+One suite can cover HTTP, WebSocket, CLI and broker operations together.
+`target` selects execution; `state_access` selects how tests arrange and inspect data.
+Defaults: `in-process` + `direct`, or `public` when explicitly targeting an external app.
+See [all four combinations](references/configuration.md#external-targets).
 
 ### Codex
 

@@ -44,7 +44,8 @@ generators_backend = "faker"
 
 Meaning:
 
-- `target`: `in-process` by default, including existing policies without this key. Only explicit `external` selects [external characterization](#external-targets). This describes the system under test, not its outbound dependencies.
+- `target`: where the application runs. Default `in-process`; explicitly select `external` for a separate process, container or isolated deployment.
+- `state_access`: how tests arrange and inspect application state. Omission derives `direct` for `in-process`, `public` for `external`. Both values work with either target. See [boundary rules](#external-targets).
 - `layout`: `standard` uses the [predefined surface families and surface/area/operation roles](contracts.md#operation-coverage-and-layout), common category semantics, and concise behavior-specific filenames where common categories do not fit; `preserve` adapts to a coherent mature layout. Do not switch to `preserve` merely to silence a layout diagnostic or introduce configurable family aliases.
 - `prefer_test_classes`: recommend TestClass grouping when several complete cases can reuse expensive preparation safely. It never permits splitting one case across methods.
 - `test_concurrency`: `false` by default. When false, concurrent-execution guarantees are outside the suite's completeness boundary even if requirements mention them; sequential functional outcomes remain mandatory. Set it to `true` only by an explicit project choice, then test authoritative concurrency guarantees through independently committing application transactions.
@@ -61,10 +62,39 @@ The generator facade defaults to `tests.generators`. Preserve a mature project's
 
 ## External targets
 
-Select `target = "external"` only by explicit agreement to characterize an opaque system through its public HTTP interface in an authorized isolated environment. Never infer it from HTTP libraries, a base URL, Compose, missing sources or difficulty binding transactions. It neither enables Compose nor selects a downstream mock backend. Do not switch targets per test or use this mode to bypass a missing in-process seam.
+Choose one pair for the suite, not a policy per operation or protocol. Never infer
+external execution or wider access from installed libraries, credentials, Compose,
+missing sources or a blocked test. On a target change reconfirm the resulting
+access, including any previously explicit `direct`. Neither option enables Compose,
+selects outbound mocks, or grants access to production or shared customer data.
+
+| Target | Public state access | Direct state access |
+| --- | --- | --- |
+| In process | Public prerequisites and observations; private fixture rollback | Repository arrange/inspection on shared rollback (default) |
+| External | Public prerequisites and observations; isolated reset (default) | Repositories over isolated committed data; deterministic cleanup |
+
+- **Public** means a supported contract, not unauthenticated access or a
+  particular protocol. Use only necessary public prerequisites and reads
+  through domain capabilities. A published ESB input, promised outbound
+  message or exported S3 object qualifies; a private queue, cache entry,
+  internal bucket or DB row does not, even via a documented vendor SDK.
+  Private environment fixtures may provision, isolate and reset test resources,
+  never smuggle in case data or inspect private results for the test.
+- **Direct** additionally permits [repositories](repositories.md) for case
+  preparation and checking contractual effects in authorized test stores.
+  Never replace the action with a storage write, infer requirements from a
+  schema or patch application internals. If public access cannot establish
+  an expired record, report the gap and offer direct access; do not silently
+  switch, freeze time or wait for expiry.
+
+External execution uses real supported boundaries. Keep HTTP, JSON-RPC,
+WebSocket, CLI, jobs, schedulers and message handlers in one suite. Use
+protocol-specific clients, runners, Publishers and Collectors; preserve one
+tested action and independent oracles. Do not import the target or bind it to
+pytest's transaction. Deployment owns migration and topology bootstrap.
 
 - Establish the public operation inventory, target build/version, isolated destination, test identities, downstream containment and [state reset](infrastructure.md#environment-lifecycle) before execution. Policy is not permission to contact production, use shared customer data or cause uncontrolled effects. Stop affected checks if isolation or authorization is unclear.
-- Use [domain clients](fixtures.md#application-and-api-clients) for public setup, the tested request and observable reads. No application imports, private storage probes, migration or broker bootstrap fixtures, shared rollback binding or claims about inaccessible internals. Report unobservable guarantees as gaps.
+- Report inaccessible operations or effects as gaps. Direct access does not prove a private operation is a public contract.
 - Distinguish documented expectations (cite the versioned source), observed behavior (record conditions and reproducibility), suspected defects (preserve the discrepancy), and approved changes (name the decision and new expectation). An observation may anchor a labeled characterization case; it does not amend a documented contract or authorize changing production. Resolve conflicts before promoting observations to required behavior.
 
 ## Managed skill dependencies (O)
@@ -90,7 +120,7 @@ When the key is absent, dependency management is inactive: do not modify depende
 
 ## Coverage registry
 
-Public product HTTP/JSON-RPC/WebSocket operations and registered jobs, schedulers, and incoming-message handlers are always contract-bearing and always covered. Never add them to the registry and never request permission to omit them. Authentication, an `/admin` prefix, or framework generation does not by itself make a machine-consumable product API optional. A worker's registered handlers are covered this way; generic dispatch/acknowledgement/requeue runtime behavior is a separate non-contract surface unless intentionally selected. Broker topology and consumer/handler registration are not coverage surfaces at all: the mandatory session fixture runs the real production bootstrap and they never receive registry entries.
+Public product HTTP/JSON-RPC/WebSocket operations, supported CLI commands and registered jobs, schedulers, and incoming-message handlers are always contract-bearing and always covered. Never add them to the registry and never request permission to omit them. Authentication, an `/admin` prefix, or framework generation does not by itself make a machine-consumable product API optional. A worker's registered handlers are covered this way; generic dispatch/acknowledgement/requeue runtime behavior is a separate non-contract surface unless intentionally selected. Broker topology and consumer/handler registration are not coverage surfaces at all: the in-process session fixture or external deployment owns production bootstrap. Neither topology nor registration receives a registry entry.
 
 Classify operational endpoints by their promised behavior, not by their path.
 A metrics endpoint with application-owned metric families, labels, or

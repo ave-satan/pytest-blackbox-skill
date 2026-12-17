@@ -85,10 +85,28 @@ def semantic_findings(
     semantic_path = _semantic_path(root, tests_dir, scopes)
     scope_label = "complete suite" if full_scope else "selected contract scope"
     inventory = (
-        "versioned public inventory for the external target; label observed "
+        "versioned public inventory for the external target across all supported "
+        "protocols (including HTTP, WebSocket, broker and CLI); label observed "
         "baselines separately and disclose unavailable internal evidence"
         if policy.target == "external"
-        else "final framework registrations/actions"
+        else "final framework registrations/actions and public CLI commands"
+    )
+    if policy.target == "external":
+        lifecycle = "isolated external state with verified reset"
+        direct_access = "isolated committed repositories with deterministic cleanup"
+    else:
+        lifecycle = (
+            "session-owned migration/reversal and ordinary per-case rollback "
+            "even without repository access"
+        )
+        direct_access = (
+            "repositories sharing the ordinary application rollback boundary"
+        )
+    access = (
+        "only necessary public prerequisites and public observations, including "
+        "contractual ESB messages or S3 objects; no private state probes"
+        if policy.state_access == "public"
+        else direct_access
     )
     findings = [
         Finding(
@@ -315,9 +333,9 @@ def semantic_findings(
             message=(
                 f"trace effective resource ownership for the {scope_label} through "
                 "fixtures and called factories/context managers: one pytest-managed "
-                "session loop for pytest-asyncio, session-owned resource creation and "
-                "migration/reversal and per-case rollback in process, isolated "
-                "reset for external targets; check repeated bootstrap cost. A session "
+                f"session loop for pytest-asyncio, {lifecycle}; "
+                f"state_access={policy.state_access}: {access}; "
+                "check repeated bootstrap cost. A session "
                 "factory must not hide per-test bootstrap. Inspect all clock sources: "
                 "injected/accelerated clocks cannot replace real timestamp/TTL evidence "
                 "or run against unrelated database time; explicit public business dates "
@@ -443,8 +461,8 @@ def semantic_findings(
                     "natural denial values, required close/non-terminal outcomes, "
                     "current-contract-only immutable outcome variants, explicit "
                     "Transport/Connection/functional Client ownership, narrow "
-                    "fixture composition, and application-task failure propagation "
-                    "without timeout waits"
+                    "fixture composition, and in-process application-task failure "
+                    "propagation or external transport failure reporting"
                 ),
             )
         )

@@ -960,6 +960,7 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
         "infrastructure",
         "layout",
         "prefer_test_classes",
+        "state_access",
         "target",
         "test_concurrency",
     }
@@ -983,6 +984,12 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
     if not isinstance(target, str) or target not in {"in-process", "external"}:
         errors.append("target must be 'in-process' or 'external'")
         target = Policy.target
+    state_access = raw.get("state_access")
+    if "state_access" in raw and (
+        not isinstance(state_access, str) or state_access not in {"public", "direct"}
+    ):
+        errors.append("state_access must be 'public' or 'direct'")
+        state_access = None
     if not isinstance(compose, str) or compose not in {"disabled", "enabled"}:
         errors.append(f"unsupported compose_lifecycle {compose!r}")
     if not isinstance(external, str) or external not in {
@@ -1112,6 +1119,7 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
             ),
             prefer_test_classes=prefer_classes,
             target=target,
+            configured_state_access=state_access,
             test_concurrency=test_concurrency,
             compose_lifecycle=(
                 compose
@@ -1416,6 +1424,7 @@ class Audit:
         canonical = (
             surface
             in {
+                "test_cli",
                 "test_jobs",
                 "test_schedulers",
                 "test_consumers",
@@ -1432,7 +1441,7 @@ class Audit:
                 1,
                 f"noncanonical standard-layout surface group {surface!r}; "
                 "use test_api or test_jsonrpc with an optional _snake_qualifier, "
-                "or exact test_jobs, test_schedulers, test_consumers, test_workers, "
+                "or exact test_cli, test_jobs, test_schedulers, test_consumers, test_workers, "
                 "or test_health "
                 "according to source evidence",
             )
@@ -2407,6 +2416,7 @@ class Audit:
                         "ENV002",
                         path,
                         node.lineno,
+                        "verify the executable is the tested public CLI; otherwise "
                         "subprocess requires a documented no-library/API opt-in",
                     )
                 literals = [

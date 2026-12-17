@@ -6,6 +6,27 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-17
+
+### Changed
+
+- One suite can characterize external HTTP, JSON-RPC, WebSocket, CLI, job,
+  scheduler and messaging contracts. Standard layout recognizes `test_cli`.
+- `state_access` selects public interfaces or test repositories independently
+  of execution. Omitted access remains direct in process and public externally.
+
+### Existing-project actions
+
+#### PBB-MIG-STATE-ACCESS-01 — Reconcile execution and state boundaries
+
+For suites split or blocked by the earlier HTTP-only restriction, reassess
+affected operations and reachable support under the effective pair. Keep
+public inputs and promised exports distinct from private store probes.
+Revisit decisions based on the superseded restriction. Verify focused cases,
+reset isolation and scoped audit. If already aligned, no change is needed.
+Never enable direct access externally, change targets, merge or move suites
+without approval. Do not write defaults or introduce protocol-specific policies.
+
 ## [0.13.0] - 2026-12-17
 
 ### Changed
@@ -1249,7 +1270,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...v0.12.2

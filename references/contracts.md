@@ -35,12 +35,12 @@ An ordinary test performs exactly one tested public invocation:
 
 - one HTTP request (in process unless [external](configuration.md#external-targets));
 - one WebSocket handshake when handshake behavior is the case, or one client command after an accepted connection when message behavior is the case;
-- one scheduler/worker-facing job invocation;
+- one supported CLI command, job or scheduler/worker invocation;
 - one incoming-message publication through the real test broker path.
 
 Fixture setup, repository arrange/inspection, external Service planning, application lifespan, and deterministic completion synchronization are not application invocations. Repeat the operation only when an authoritative public contract explicitly requires repetition—idempotency, replay, duplicate delivery, rate-limit sequences, or retry—and make the minimum calls needed. Concurrency additionally requires the active project choice `test_concurrency = true`. A method name, implementation branch, existing test name, or intuitively desirable property does not establish that contract. During review, list every multi-invocation case and the source of its promise; remove or request a product decision for unsupported repetitions.
 
-For in-process targets, do not call registration/login/another endpoint, a preparatory job, or an unrelated message to arrange state. Trust neighboring application contracts and prebuild prerequisites with repositories, fixtures, configuration, payload builders, and Services. For an opaque external target, separate necessary public prerequisites and observation reads from the one tested action; do not hide repeats or turn cases into journeys.
+With `state_access = "direct"`, do not call registration/login/another endpoint, a preparatory job, or an unrelated message to arrange state. Trust neighboring application contracts and prebuild prerequisites with repositories, fixtures, configuration, payload builders, and Services. With `state_access = "public"` on either target, separate necessary public prerequisites and observation reads from the one tested action; do not hide repeats or turn cases into journeys.
 
 When an API dispatches asynchronous work, its direct contract ends at the exact queued message/task plus the synchronous response. Do not run the worker from the API test to prove the final state. Give the worker/job/handler its own contract test through its own public invocation boundary. Classify the dispatch completion contract before writing the test: response completion may synchronize an awaited broker acceptance; an explicitly scheduled local task needs a public queued-task artifact; genuinely later fire-and-forget work with no supported deterministic completion boundary is an observability blocker, not permission to race an immediate read.
 
@@ -537,7 +537,8 @@ For `layout = "standard"`, choose the first-level surface from this vocabulary:
 | --- | --- |
 | `test_api` or `test_api_<qualifier>` | HTTP operations and WebSocket routes/commands; selected operator SSR actions also belong to their API surface |
 | `test_jsonrpc` or `test_jsonrpc_<qualifier>` | JSON-RPC operations, not the shared HTTP transport route |
-| `test_jobs` | Directly invokable jobs |
+| `test_cli` | Public command or subcommand contract (arguments, exit status, output and promised effects) |
+| `test_jobs` | Directly invokable jobs, including jobs merely launched via CLI |
 | `test_schedulers` | Registered scheduled tasks and their selected registration contract |
 | `test_consumers` | Incoming-message/event handlers, including bot updates |
 | `test_workers` | Explicitly selected shared worker/runtime behavior, never a substitute for individual handlers |
@@ -553,7 +554,7 @@ aliases for test type (`test_functional`), direction (`test_ingress`,
 side effect, implementation module, or dependency being called. An incoming
 handler that emits HTTP requests still belongs to `test_consumers`; a job that
 publishes messages still belongs to `test_jobs`. Distinct public invocations
-remain independently owned even when they share one implementation.
+remain independently owned even when they share one implementation. Do not duplicate a job as a CLI case solely because a command launches it.
 
 The optional middle level names a real domain area; the terminal level names
 one public operation/component. Neither has a fixed name list. Categories
@@ -617,7 +618,7 @@ Do not create `test_topology.py`, a topology component, or topology cases under 
 
 For a registered handler, derive its outcome matrix from public input and every application-owned branch with a distinct observable result in a contractually reachable or explicitly tolerated state. Include acknowledged no-op/missing target, stale or mismatched accepted state, prerequisite absence, preservation/rejection, lock ownership outcome, and date/TTL boundary only when they change settlement or direct artifacts. Do not manufacture corrupt state, assert internal calls/locks/queries, or mirror private branches that collapse to an already-covered public result.
 
-For every registered scheduler, prove the actual framework registration: observe the callback and trigger registered through the supported scheduler composition/inspection boundary. Manually calling a wrapper plus comparing a separately maintained schedule DTO does not protect `add_job(...)`, callback wiring, or trigger configuration. Keep this deterministic; do not start a live clock-driven scheduler merely to invoke the callback manually, because a background tick creates a second-invocation race.
+For external schedulers use supported registration/inspection evidence; report inaccessible guarantees, never infer scheduling from a successful job run. For every in-process registered scheduler, prove the actual framework registration: observe the callback and trigger registered through the supported scheduler composition/inspection boundary. Manually calling a wrapper plus comparing a separately maintained schedule DTO does not protect `add_job(...)`, callback wiring, or trigger configuration. Keep this deterministic; do not start a live clock-driven scheduler merely to invoke the callback manually, because a background tick creates a second-invocation race.
 
 When worker settlement is selected, every terminal policy needs a positive deterministic artifact. Success must prove acknowledgement/settlement (or equivalent non-redelivery state); an empty rejected/dead-letter queue alone is insufficient because an unacknowledged in-flight delivery produces the same absence. Expose the smallest typed test-owned projection supported by the broker/runtime boundary and keep raw delivery objects private.
 
