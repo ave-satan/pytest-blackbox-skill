@@ -9,6 +9,8 @@ from shutil import copy2, copytree
 from tempfile import TemporaryDirectory
 
 from engine_evals import evaluate_engine
+from pytest_blackbox_tools.discover_cli import discover
+from pytest_blackbox_tools.fallback_audit import load_policy
 from pytest_blackbox_tools.models import CheckResult
 from pytest_blackbox_tools.runner import run_checks
 
@@ -26,6 +28,37 @@ def project_config(project: Path, mode: str) -> str:
             '"packaging>=24", "pathspec>=0.12", "tomlkit>=0.13"]\n'
         )
     return source
+
+
+def evaluate_target(projects: Path, scratch: Path, mode: str) -> None:
+    root = scratch / "target"
+    root.mkdir()
+    config = project_config(projects / "layout-checks", mode)
+    for setting, expected in (
+        ("", "in-process"),
+        ('target = "in-process"', "in-process"),
+        ('target = "external"', "external"),
+        ('target = "remote"', None),
+        ('target = ["external"]', None),
+    ):
+        source = config.replace("config_version = 1", f"config_version = 1\n{setting}")
+        (root / "pyproject.toml").write_text(source, encoding="utf-8")
+        result, status = discover(root, mode)
+        policy, errors = load_policy(root)
+        if expected is None:
+            assert status == 2 and result["proposal"] is None, result
+            assert any("target" in error for error in errors), errors
+        else:
+            assert status == 0 and not errors, result
+            assert result["proposal"]["target"] == expected, result
+            assert policy.target == expected, policy
+            assert result["proposal"]["compose_lifecycle"] == "disabled", result
+            (root / "tests").mkdir(exist_ok=True)
+            report = run_checks(root, requested_mode=mode, include_semantic=True)
+            census = next(item for item in report.semantic if item.code == "SEM001")
+            assert ("versioned public inventory" in census.message) == (
+                expected == "external"
+            ), census
 
 
 def evaluate_layout(projects: Path, scratch: Path, mode: str) -> None:
@@ -403,6 +436,7 @@ def evaluate(projects: Path, scratch: Path, mode: str) -> None:
         intermediate = check(nested_root, scopes)
         assert not locations(intermediate, "LOOP003"), intermediate.diagnostics
 
+    evaluate_target(projects, scratch, mode)
     evaluate_layout(projects, scratch, mode)
     evaluate_engine(
         projects, scratch, mode, project_config(projects / "engine-checks", mode)

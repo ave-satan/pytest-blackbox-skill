@@ -31,16 +31,16 @@ scope.
 
 Keep the test input/action (sometimes called the stimulus) and independently expressed expected truth (the oracle) independent from the implementation. Test support may import a supported public composition entrypoint to construct and run the application, job, worker, scheduler, or consumer. Public production types may be used only when that invocation API requires them or to annotate the actual value. Never instantiate a production request/response/envelope/DTO as expected data, inherit its defaults or validators, or pass actual output through a production codec/schema before comparison. Encode input, decode output, and construct expected structures through a strict test-owned view of the public wire contract so a production-side protocol change fails until the expectation is intentionally reviewed.
 
-An ordinary test performs exactly one public invocation:
+An ordinary test performs exactly one tested public invocation:
 
-- one in-process HTTP request;
+- one HTTP request (in process unless [external](configuration.md#external-targets));
 - one WebSocket handshake when handshake behavior is the case, or one client command after an accepted connection when message behavior is the case;
 - one scheduler/worker-facing job invocation;
 - one incoming-message publication through the real test broker path.
 
-Fixture setup, repository arrange/inspection, external Service planning, application lifespan, and deterministic completion synchronization are not application invocations. Repeat the operation only when an authoritative public contract explicitly requires repetition—idempotency, replay, duplicate delivery, or retry—and make the minimum calls needed. Concurrency additionally requires the active project choice `test_concurrency = true`. A method name, implementation branch, existing test name, or intuitively desirable property does not establish that contract. During review, list every multi-invocation case and the source of its promise; remove or request a product decision for unsupported repetitions.
+Fixture setup, repository arrange/inspection, external Service planning, application lifespan, and deterministic completion synchronization are not application invocations. Repeat the operation only when an authoritative public contract explicitly requires repetition—idempotency, replay, duplicate delivery, rate-limit sequences, or retry—and make the minimum calls needed. Concurrency additionally requires the active project choice `test_concurrency = true`. A method name, implementation branch, existing test name, or intuitively desirable property does not establish that contract. During review, list every multi-invocation case and the source of its promise; remove or request a product decision for unsupported repetitions.
 
-Do not call registration/login/another endpoint, a preparatory job, or an unrelated message to arrange state. Trust neighboring application contracts and prebuild prerequisites with repositories, fixtures, configuration, payload builders, and Services.
+For in-process targets, do not call registration/login/another endpoint, a preparatory job, or an unrelated message to arrange state. Trust neighboring application contracts and prebuild prerequisites with repositories, fixtures, configuration, payload builders, and Services. For an opaque external target, separate necessary public prerequisites and observation reads from the one tested action; do not hide repeats or turn cases into journeys.
 
 When an API dispatches asynchronous work, its direct contract ends at the exact queued message/task plus the synchronous response. Do not run the worker from the API test to prove the final state. Give the worker/job/handler its own contract test through its own public invocation boundary. Classify the dispatch completion contract before writing the test: response completion may synchronize an awaited broker acceptance; an explicitly scheduled local task needs a public queued-task artifact; genuinely later fire-and-forget work with no supported deterministic completion boundary is an observability blocker, not permission to race an immediate read.
 
@@ -132,6 +132,9 @@ tolerance for it.
 
 ## Idempotency contracts
 
+Apply the [transition evidence rule](reconciliation.md#complete-promise-pass)
+to repeated actions, not to ordinary isolated single-call cases.
+
 Idempotency is an explicit repetition contract, never a default quality assumption. Test it only when an authoritative product or wire contract names the operation identity and promises a repeated-call or duplicate-delivery outcome. Do not infer it from an implementation guard, unique constraint, deterministic task ID, retry-capable dependency, or a test name.
 
 Use the smallest complete sequence—normally exactly two invocations—and keep it in one case:
@@ -200,7 +203,7 @@ async def test_unauthenticated(websocket_client):
 
 Test-owned outcome types contain exactly the fields the current public boundary promises and the tests consume. When acceptance carries no contractual data, use a zero-field immutable marker instead of a nullable placeholder such as `subprotocol: str | None`. Add a negotiated subprotocol, headers, identifiers, or other metadata only when the current application contract exposes it. Model mutually exclusive shapes as separate frozen variants plus a union alias rather than one nullable bag; the alias is not a third runtime class. Prefer readable outcome-first names such as `AcceptedHandshake`, `DeniedHandshake`, and `HandshakeOutcome`.
 
-Use distinct role names across layers: a generic `...Transport` owns in-process SDK/protocol mechanics, an accepted `...Connection` owns one live session, and a functional `...Client` owns domain commands and defaults. The generic transport accepts only currently supported component-owned protocol values explicitly. Put route, discriminator, and domain conveniences in the owning narrow adapter; never hardcode a child contract in root/shared transport support or import that adapter back into a broader group fixture.
+Use distinct role names across layers: a generic `...Transport` owns target-appropriate SDK/protocol mechanics, an accepted `...Connection` owns one live session, and a functional `...Client` owns domain commands and defaults. The generic transport accepts only currently supported component-owned protocol values explicitly. Put route, discriminator, and domain conveniences in the owning narrow adapter; never hardcode a child contract in root/shared transport support or import that adapter back into a broader group fixture.
 
 An in-process async adapter must not wait only on an output queue. Race the next protocol event against the application/runner task with deterministic `FIRST_COMPLETED` semantics and re-raise the task's original exception if it finishes first. This is completion signaling, not a wall-clock timeout; do not add sleeps or timeout-based polling.
 
@@ -345,7 +348,7 @@ Outside validation, put the general case first and give it the complete shared p
 
 ## Parametrization
 
-Use `pytest.mark.parametrize` for all variations of one contract. Give every row one concise explicit readable name through `pytest.param(..., id=...)` or a complete `ids=[...]` list. Describe the condition or boundary—not `case-1`, raw data, or an implementation detail.
+Use `pytest.mark.parametrize` for all variations of one contract. Give every row one concise explicit readable name through `pytest.param(..., id=...)` or a complete `ids=[...]` list. Shared constants and composed rows are fine when they preserve explicit readable IDs and independent values. Describe the condition or boundary—not `case-1`, raw data, or an implementation detail.
 
 Parameter rows contain the real values and expected outcomes. Never pass a scenario key and decode it with `match`, `if`/`elif`, or a mapping. Never read the pytest ID to drive behavior.
 
@@ -447,6 +450,8 @@ When a valid row would trigger unrelated expensive work, a performance double ma
 
 ## Operation coverage and layout
 
+For [external characterization](configuration.md#external-targets), use the
+versioned public inventory and flag inaccessible registration evidence.
 Inventory depth follows the task: the relevant selected surface for focused
 work, the complete registered/reachable surface for full coverage review.
 Include mounted, hidden-from-schema, feature-gated, operational, job, scheduler,
@@ -574,7 +579,7 @@ The hierarchy and common category meanings are an adaptive default, not a reason
 Choose every category filename by the public behavior it groups. The primary contract is not automatically business logic and belongs in the category that accurately names what it proves:
 
 - business rules, domain outcomes, state transitions, retry, and business/config variants in `test_business_logic.py`, including validly shaped requests rejected by domain state such as insufficient balance;
-- an explicitly promised repeated-operation contract in `test_idempotency.py`;
+- an explicitly promised idempotency/replay contract in `test_idempotency.py`;
 - unauthenticated rejection and authorized access in `test_access.py` when protected;
 - every public input in `test_validation.py`;
 - application-owned transport, dependency, operational, and non-domain failures in `test_errors.py`;
@@ -616,7 +621,7 @@ For every registered scheduler, prove the actual framework registration: observe
 
 When worker settlement is selected, every terminal policy needs a positive deterministic artifact. Success must prove acknowledgement/settlement (or equivalent non-redelivery state); an empty rejected/dead-letter queue alone is insufficient because an unacknowledged in-flight delivery produces the same absence. Expose the smallest typed test-owned projection supported by the broker/runtime boundary and keep raw delivery objects private.
 
-Health endpoints are the narrow opt-in operational exception. Cover them only when the coverage registry selects them. Under the standard layout put them directly under `tests/test_health/` as focused files such as `test_liveness.py` and `test_readiness.py`; do not add terminal operation directories or category files. These checks do not receive the product black-box contract matrix. Start the real composed application, invoke each probe in process, and assert only the probe's status/body and application-owned readiness classification. Do not use health checks to test PostgreSQL, Redis, RabbitMQ, S3, migrations, fixture bootstrap, retries, failure recovery, or dependency reliability.
+Health endpoints are the narrow opt-in operational exception. Cover them only when the coverage registry selects them. Under the standard layout put them directly under `tests/test_health/` as focused files such as `test_liveness.py` and `test_readiness.py`; do not add terminal operation directories or category files. These checks do not receive the product black-box contract matrix. Start the real composed application, invoke each probe through the configured target transport, and assert only the probe's status/body and application-owned readiness classification. Do not use health checks to test PostgreSQL, Redis, RabbitMQ, S3, migrations, fixture bootstrap, retries, failure recovery, or dependency reliability.
 
 An application-owned metrics endpoint follows [ordinary HTTP operation
 ownership](configuration.md#coverage-registry), not the health exception.

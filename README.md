@@ -48,10 +48,20 @@ strategy, live in the project's `pyproject.toml`, not a separate plugin config.
 | `repair` | Repair failing/nondeterministic tests or authorized green structural conformance issues. |
 | `review` | Perform a focused, read-only review of tests or a test diff. |
 | `upgrade` | Apply release-specific project migrations from the changelog. |
-| `audit` | Audit a complete suite or explicitly named full component surface. |
+| `audit` | Audit a whole suite or full component; use the explicit command for bounded fixes or request read-only assessment. |
 
 All workflows support model-driven automatic invocation. They can also be
 invoked explicitly.
+
+The explicit `audit` command fixes clear test and support issues within the
+requested scope and asks about unresolved choices. Say **read-only** for an
+assessment without edits. The static CLI never repairs files. Its review
+tasks are questions, not confirmed defects. See [finding resolution](references/resolution.md)
+for how prior decisions are recorded and revalidated.
+
+The default target runs in process. To capture behavior before replacing an
+opaque HTTP application, explicitly select [external characterization](references/configuration.md#external-targets).
+This changes transport and state isolation, not which observations are requirements.
 
 ### Codex
 

@@ -45,6 +45,10 @@ Read [infrastructure.md](infrastructure.md) in full for provisioning, migrations
 
 ## Audit result
 
+Apply [finding resolution](resolution.md) before reporting. Distinguish
+verified corrections, prior decisions still valid, unresolved choices and
+coverage gaps from raw diagnostics and manual tasks.
+
 Read [tooling.md](tooling.md) in full for checker modes/scopes, deterministic ownership, all independent `SEM*` owners, and limitations.
 
 - Are complete owning components and required shared-support paths selected without expanding focused work into a whole-suite audit?

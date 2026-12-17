@@ -38,6 +38,150 @@ def evaluate_engine(
             requested_scopes=scopes,
         )
 
+    if case is None:
+        root = project("ambiguous-parametrization")
+        (root / "tests" / "test_rows.py").write_text(
+            """import pytest
+ROWS = [1]
+class TestOne:
+    ROWS = [pytest.param(2, id="two")]
+    @pytest.mark.parametrize("value", ROWS)
+    def test_shadow(self, value):
+        assert value
+
+CASES = []
+if include:
+    CASES.extend([1])
+@pytest.mark.parametrize("value", CASES)
+def test_conditional(value):
+    assert value
+
+@pytest.mark.parametrize("value", [*make_rows()])
+def test_dynamic_rows(value):
+    assert value
+
+@pytest.mark.parametrize("value", [1], ids=[*make_ids()])
+def test_dynamic_ids(value):
+    assert value
+""",
+            encoding="utf-8",
+        )
+        ambiguous = check(root, semantic=True)
+        assert not any(d.code.startswith("PAR") for d in ambiguous.diagnostics), (
+            ambiguous.diagnostics
+        )
+        assert [
+            (d.line, d.code) for d in ambiguous.semantic if d.code.startswith("PAR")
+        ] == [(5, "PAR001"), (12, "PAR001"), (16, "PAR001"), (20, "PAR006")], (
+            ambiguous.semantic
+        )
+
+        root = project("policy-context")
+        tests = root / "tests"
+        (tests / "test_values.py").write_text(
+            """import pytest
+ROWS = (pytest.param(1, id="one"),)
+MORE = (*ROWS, pytest.param(2, id="two"))
+@pytest.mark.parametrize("value", ROWS + MORE)
+def test_values(value):
+    assert payload["a"] == value
+    assert payload["b"] == value
+
+@pytest.mark.parametrize("value", make_rows())
+def test_transport(value):
+    assert actual.status_code == 200
+    assert actual.headers["type"] == "json"
+    assert actual.json()["a"] == value
+    assert actual.json()["a"] != 0
+
+BAD = [1]
+@pytest.mark.parametrize("value", BAD)
+def test_bad(value):
+    assert value
+""",
+            encoding="utf-8",
+        )
+        environment = tests / "environment"
+        environment.mkdir()
+        (environment / "relay.py").write_text(
+            """import asyncio
+def main():
+    asyncio.run(serve())
+    loop.run_until_complete(cleanup())
+if __name__ == "__main__":
+    main()
+""",
+            encoding="utf-8",
+        )
+        (environment / "worker.py").write_text(
+            """import asyncio
+def main():
+    asyncio.run(work())
+def helper():
+    main()
+if __name__ == "__main__":
+    main()
+""",
+            encoding="utf-8",
+        )
+        (environment / "compose.py").write_text(
+            """from subprocess import run as invoke
+def setup():
+    invoke(["docker", "compose", "up", "-d"], check=True)
+    invoke(["docker", "compose", "exec", "app", "sh"], check=True)
+    invoke(["docker", "compose", "down"], shell=True)
+    invoke(["other"], check=True)
+    invoke(command, check=True)
+""",
+            encoding="utf-8",
+        )
+        (tests / "types.py").write_text(
+            "from subprocess import PIPE\n", encoding="utf-8"
+        )
+        disabled = check(root)
+        assert Counter(
+            d.code for d in disabled.diagnostics if d.code in {"ENV002", "ENV003"}
+        ) == {
+            "ENV002": 4,
+            "ENV003": 3,
+        }, disabled.diagnostics
+        (root / "pyproject.toml").write_text(
+            config.replace(
+                'compose_lifecycle = "disabled"', 'compose_lifecycle = "enabled"'
+            ),
+            encoding="utf-8",
+        )
+        enabled = check(root, semantic=True)
+        assert [
+            (d.line, d.code) for d in enabled.semantic if d.code in {"PAR001", "ENV002"}
+        ] == [
+            (7, "ENV002"),
+            (9, "PAR001"),
+        ], enabled.semantic
+        assert [
+            (Path(d.path).name, d.line, d.code, d.severity)
+            for d in enabled.diagnostics
+            if d.code
+            in {
+                "AST002",
+                "PAR001",
+                "PAR004",
+                "ENV002",
+                "ENV003",
+                "LOOP001",
+                "LOOP002",
+                "TID251",
+                "TOOL002",
+            }
+        ] == [
+            ("compose.py", 4, "ENV002", "WARNING"),
+            ("compose.py", 5, "ENV002", "WARNING"),
+            ("compose.py", 6, "ENV002", "WARNING"),
+            ("worker.py", 3, "LOOP001", "ERROR"),
+            ("test_values.py", 5, "AST002", "WARNING"),
+            ("test_values.py", 16, "PAR004", "ERROR"),
+        ], enabled.diagnostics
+
     if mode == "enhanced" and case in (None, "ruff-isolation"):
         root = project("ruff-isolation")
         copy2(fixture / "ruff.py", root / "ruff.py")

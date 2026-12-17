@@ -54,6 +54,15 @@ presence alone never justifies a new promise or broader task scope.
 
 ## Authority boundary
 
+For [external characterization](configuration.md#external-targets), use the
+versioned public inventory in place of unavailable registrations. State any
+inventory limitation; do not infer full coverage from reachable examples.
+Keep observed-only baselines separate from normative rows: a reproducible
+observation may have a labeled snapshot case, but unresolved expected truth
+remains ambiguous and unsupported normative assertions remain unsourced.
+Neither a snapshot nor an accepted risk closes a contract gap. Do not require
+private source access for this target; report unavailable evidence explicitly.
+
 Expected truth comes from authoritative product requirements, accepted design
 decisions, and independently owned public protocol definitions. A final
 framework registration proves that an operation exists, but not what every
@@ -100,7 +109,7 @@ Each row records:
 - precise authoritative requirement reference, or an explicit unresolved/absent
   marker for `ambiguous`/`unsourced` evidence;
 - initial state and relevant actor/owner identity;
-- one public stimulus;
+- one tested public stimulus (or the shortest authorized sequence);
 - expected public response, event, settlement, or other direct observation;
 - expected created/changed artifacts;
 - explicitly promised absent or unchanged artifacts;
@@ -148,7 +157,8 @@ Perform both passes. Neither substitutes for the other.
    artifact to a collected node. List consciously excluded operator-SSR
    workflows outside the five status counts; do not represent them as tested.
 2. **Test to requirement.** Map every collected behavior case back to a precise
-   authoritative requirement. A route, source branch, test name, or green
+   authoritative requirement (or explicitly labeled external observation,
+   separately from required coverage). A route, source branch, test name, or green
    assertion is not sufficient authority.
 
 The reverse pass must include old tests inside a changed scope. It catches
@@ -187,6 +197,20 @@ terminals and shared owners only; do not expand this into a full-suite audit.
 
 ## Scenario-dimension pass
 
+Before designing support or writing cases, show a compact applicability
+matrix per selected operation alongside the business catalog. Include domain
+outcomes, access (each independent credential, role and denial), validation,
+technical errors, metrics and direct effects, plus the dimensions below.
+Group identical applicability patterns but map each operation to its own
+evidence. Mark not applicable with a shared reason where possible. For each
+applicable promise identify how to arrange the state, invoke the boundary
+and independently observe the result. If one is impossible, identify the
+missing prerequisite early, keep the actual coverage status and follow
+[finding resolution](resolution.md); do not wait, fake time or invent a seam.
+Update this same matrix as requirements evolve. Recheck final collected
+nodes against it before closing a block. During review reconstruct it from
+evidence; do not infer historical planning. No separate permanent inventory.
+
 For each operation, explicitly mark each dimension below as applicable or not
 applicable. Add cases only when the dimension produces an independently
 observable contractual difference; never build a Cartesian product merely to
@@ -200,7 +224,7 @@ exercise branches.
 - state captured before an external call and revalidated after it;
 - synchronous response, dispatch, worker execution, and later delivery phases;
 - batch homogeneity, mixed outcomes, cardinality, and duplicate multiplicity;
-- repetition only when an authoritative idempotency/replay/retry promise exists;
+- repetition only when an authoritative sequence (including rate limiting) requires it;
 - concurrency only when both authoritative and enabled by project policy.
 
 Whenever ownership affects selection or access, answer this question with a
@@ -268,6 +292,15 @@ replay, start with nonempty relevant state and compare its independent values
 and multiplicity before/after, including deadlines, targets, and neighboring
 work where promised. A fresh empty store cannot prove preservation; filtering
 by the expected result can hide extra or lost effects.
+
+For an isolated single invocation against clean state, trust isolation.
+Do not add snapshots, correlation filters, other producers or control calls
+just to prove causality. Only where existing artifacts, intermediate phases
+or multiple contractually required actions could satisfy the same check,
+distinguish the relevant transition with the smallest sufficient evidence:
+preserved identity on replay, newly completed rows on resume, or settlement
+for the intended delivery when several are present. Reuse known arrange
+values. Keep exact cardinality; never filter away unexpected effects.
 
 For externally visible duplicate/retry guarantees, distinguish attempts from
 accepted effects. If the promise is no second outbound request after an
@@ -337,6 +370,9 @@ promises. Keep that case `unsourced` unless an independent accepted requirement
 turns the tolerated possibility into a required result.
 
 ## Counterfactual source pass
+
+For an opaque external target use public contract variations and observable
+counterexamples instead of inaccessible conditions. State the narrower proof.
 
 Inspect every application-owned condition in scope that can change a public
 response or direct artifact. Ask which collected case would fail if the

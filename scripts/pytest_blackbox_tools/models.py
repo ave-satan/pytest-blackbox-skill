@@ -17,6 +17,7 @@ class Policy:
     generators_backend: str = "faker"
     dependency_group: str | None = None
     coverage_rules: tuple[tuple[str, str], ...] = ()
+    target: str = "in-process"
 
 
 @dataclass(frozen=True, order=True)

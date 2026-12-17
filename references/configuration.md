@@ -4,6 +4,7 @@
 
 - [Policy levels](#policy-levels)
 - [Configuration](#configuration)
+- [External targets](#external-targets)
 - [Managed skill dependencies](#managed-skill-dependencies-o)
 - [Coverage registry](#coverage-registry)
 - [Read-only discovery](#read-only-discovery)
@@ -24,11 +25,14 @@ A D recommendation is advisory while unselected. Once a project records a D arch
 
 Store confirmed choices in the nearest applicable `pyproject.toml`. Do not create `.pytest-blackbox.*`, a skill-local project file, or environment-variable-only policy.
 
+[Audit decisions](resolution.md#reuse-decisions) are review evidence, not a second policy file. They cannot change configuration or waive an invariant.
+
 Recommended new-project defaults:
 
 ```toml
 [tool.pytest-blackbox]
 config_version = 1
+target = "in-process"
 layout = "standard"
 prefer_test_classes = true
 test_concurrency = false
@@ -40,6 +44,7 @@ generators_backend = "faker"
 
 Meaning:
 
+- `target`: `in-process` by default, including existing policies without this key. Only explicit `external` selects [external characterization](#external-targets). This describes the system under test, not its outbound dependencies.
 - `layout`: `standard` uses the [predefined surface families and surface/area/operation roles](contracts.md#operation-coverage-and-layout), common category semantics, and concise behavior-specific filenames where common categories do not fit; `preserve` adapts to a coherent mature layout. Do not switch to `preserve` merely to silence a layout diagnostic or introduce configurable family aliases.
 - `prefer_test_classes`: recommend TestClass grouping when several complete cases can reuse expensive preparation safely. It never permits splitting one case across methods.
 - `test_concurrency`: `false` by default. When false, concurrent-execution guarantees are outside the suite's completeness boundary even if requirements mention them; sequential functional outcomes remain mandatory. Set it to `true` only by an explicit project choice, then test authoritative concurrency guarantees through independently committing application transactions.
@@ -48,11 +53,19 @@ Meaning:
 - `external_services`: `intercept` by default; `testcontainers` uses containerized external mock servers; `mixed` assigns either backend to different external integrations when one backend is not suitable for all of them. Every mode exposes the same test-owned domain Service interface and is independent from the internal-infrastructure provider. In `mixed` mode the assignment is stable per domain integration across the suite, never selected per test case.
 - `generators_backend`: `faker` by default or another confirmed generated-data backend hidden behind the project facade.
 
-Do not configure invariant behavior such as black-box boundaries, one tested invocation outside explicit repetition contracts, no sleeping, real time bounds, in-process HTTP, ordinary-case transaction rollback outside the explicit concurrency carve-out, or fixture privacy. Do not configure individual fixture names, support module names, category filename aliases, operation-specific exceptions, or a per-Service backend map. Category names derive from the tested public behavior rather than project configuration. Mixed external-service routing belongs to coherent fixture composition and stays stable per external integration.
+Do not configure invariant behavior such as black-box boundaries, one tested invocation outside explicit repetition contracts, no sleeping, real time bounds, or fixture privacy. For in-process targets keep in-process HTTP and ordinary-case transaction rollback outside the explicit concurrency carve-out. Do not configure individual fixture names, support module names, category filename aliases, operation-specific exceptions, or a per-Service backend map. Category names derive from the tested public behavior rather than project configuration. Mixed external-service routing belongs to coherent fixture composition and stays stable per external integration.
 
 The policy table is strict: unknown keys are configuration errors rather than ignored extensions. This keeps misspellings such as `test_concurency` from silently selecting a default. Add new keys only with a supported plugin/configuration version; ordinary tool-specific tables elsewhere in `pyproject.toml` are unaffected.
 
 The generator facade defaults to `tests.generators`. Preserve a mature project's coherent existing facade instead of adding a configuration key just to rename it.
+
+## External targets
+
+Select `target = "external"` only by explicit agreement to characterize an opaque system through its public HTTP interface in an authorized isolated environment. Never infer it from HTTP libraries, a base URL, Compose, missing sources or difficulty binding transactions. It neither enables Compose nor selects a downstream mock backend. Do not switch targets per test or use this mode to bypass a missing in-process seam.
+
+- Establish the public operation inventory, target build/version, isolated destination, test identities, downstream containment and [state reset](infrastructure.md#environment-lifecycle) before execution. Policy is not permission to contact production, use shared customer data or cause uncontrolled effects. Stop affected checks if isolation or authorization is unclear.
+- Use [domain clients](fixtures.md#application-and-api-clients) for public setup, the tested request and observable reads. No application imports, private storage probes, migration or broker bootstrap fixtures, shared rollback binding or claims about inaccessible internals. Report unobservable guarantees as gaps.
+- Distinguish documented expectations (cite the versioned source), observed behavior (record conditions and reproducibility), suspected defects (preserve the discrepancy), and approved changes (name the decision and new expectation). An observation may anchor a labeled characterization case; it does not amend a documented contract or authorize changing production. Resolve conflicts before promoting observations to required behavior.
 
 ## Managed skill dependencies (O)
 
@@ -150,8 +163,10 @@ lint enters discovery automatically because policy is missing, scan read-only
 and explicitly confirm only temporary material D/coverage choices needed for
 that evaluation (especially concurrency and internal operator SSR depth/selected
 workflows). Report missing configuration and the temporary boundary as a
-limitation, then return to the read-only request. Do not write configuration,
-install packages, or require persistent onboarding to finish it. Invalid policy
+limitation, then return to the assessment. Do not write configuration,
+install packages, or require persistent onboarding to finish assessment. An
+explicit full audit still needs confirmed onboarding before corrections;
+temporary evaluation choices alone do not authorize edits. Invalid policy
 still fails closed: report it and propose a separate exact minimal repair, not
 an automatic temporary override or replacement defaults.
 
@@ -205,6 +220,6 @@ Do not promote uncertain heuristics to errors. Do not downgrade a mechanically p
 
 ## Mature suites and monorepos
 
-For a mature suite, discovery and audit are read-only. Apply M rules to every new or changed test, record all known legacy violations, and do not perform a broad refactor without explicit authorization. Do not claim full suite conformance while known M violations remain.
+Discovery scans and assessment-only requests stay read-only. The explicit full `audit` command includes [bounded corrections](resolution.md#authority) unless restricted, including in mature suites. Apply M rules to every new or changed test, record all known legacy violations, and do not perform a broad refactor without explicit authorization. Do not claim full suite conformance while known M violations remain.
 
 Use the nearest `pyproject.toml` that owns the tested component. In a monorepo with several plausible owners, report the candidates and ask which one governs the work. A child component may override parent D choices, but M invariants never change.

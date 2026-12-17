@@ -108,7 +108,7 @@ the listing, manifest, and legal pages before submission.
 
 ### 6. Audit a complete suite
 
-- **User prompt:** Audit this complete pytest suite against pytest-blackbox.
+- **User prompt:** Audit this complete pytest suite against pytest-blackbox without changing files.
   Reconcile every public API endpoint, registered job, scheduler, worker, and
   message handler with its contract coverage. Do not change files.
 - **Expected behavior:** Invoke `audit`, build an operation census, run

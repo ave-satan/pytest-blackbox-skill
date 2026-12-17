@@ -13,6 +13,8 @@
 
 ## Repository boundary
 
+These storage rules apply to in-process targets. For [external characterization](configuration.md#external-targets), use the smallest necessary public prerequisite operations through domain clients. Keep their results distinct from the tested invocation; fail setup on an unexpected prerequisite result. Inspect effects through public reads, not a repository coupled to the target's private schema. Do not infer persistence from an echoed response.
+
 Use test repositories for case-level state with storage semantics: database rows, cache entries, stored objects, search documents, and equivalent addressable resources that can naturally be created, queried, updated, or deleted.
 
 Tests perform all arrange and artifact inspection against such sources through public function-scoped repository fixtures. They never request raw database connections, Redis clients, S3 clients, search clients, or private repository dependencies.

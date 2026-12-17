@@ -9,6 +9,8 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+from .models import Policy
+
 try:
     import tomllib  # type: ignore[import-not-found]
 except ModuleNotFoundError:
@@ -287,6 +289,7 @@ def discover(root: Path) -> dict[str, Any]:
     ]
     proposal = {
         "config_version": 1,
+        "target": Policy.target,
         "layout": layout["suggested"],
         "prefer_test_classes": True,
         "test_concurrency": False,
@@ -359,6 +362,11 @@ def discover(root: Path) -> dict[str, Any]:
         },
         "manual_confirmation": [
             "nearest pyproject ownership when nested_pyprojects contains another candidate",
+            (
+                "isolated HTTP target, public setup/reset and downstream containment"
+                if policy.get("target") == "external"
+                else "external characterization requires explicit target opt-in"
+            ),
             "infrastructure provider availability and protocol compatibility",
             "generalized policy-scopable coverage registry, including operator SSR",
             (

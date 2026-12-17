@@ -84,6 +84,12 @@ def semantic_findings(
     full_scope = not scopes or tests_dir in scopes
     semantic_path = _semantic_path(root, tests_dir, scopes)
     scope_label = "complete suite" if full_scope else "selected contract scope"
+    inventory = (
+        "versioned public inventory for the external target; label observed "
+        "baselines separately and disclose unavailable internal evidence"
+        if policy.target == "external"
+        else "final framework registrations/actions"
+    )
     findings = [
         Finding(
             path=semantic_path,
@@ -92,7 +98,7 @@ def semantic_findings(
             code="SEM001",
             message=(
                 f"reconcile a transient contract-evidence matrix for the {scope_label}: "
-                "operation census from final framework registrations/actions, applicable policy "
+                f"operation census from {inventory}, applicable policy "
                 "depth and conflicts with accepted project exclusions, primary "
                 "node/categories, and every application-owned observable "
                 "outcome class within the active policy boundary; after the final case "
@@ -158,7 +164,8 @@ def semantic_findings(
             severity="MANUAL",
             code="SEM014",
             message=(
-                f"classify applicable scenario dimensions for the {scope_label}: actor/"
+                f"check arrange/invoke/observe feasibility per operation for the {scope_label}: "
+                "access and distinct denials, validation, errors, metrics, actor/"
                 "owner/namespace isolation, lifecycle state, compound identity, time/"
                 "local-date/timezone/TTL, configuration, state captured before and "
                 "revalidated after external calls, async dispatch/execution/delivery "
@@ -189,8 +196,9 @@ def semantic_findings(
                 "each task kind to separate producer/executor cases, including queued "
                 "updates; compare complete interaction targets/context as well as labels; "
                 "name the distinguishing assertion at the promised phase, before a "
-                "later invocation can hide an early effect; prove preservation of "
-                "nonempty state, deadlines, targets, status and multiplicity; observe "
+                "later invocation can hide an early effect; trust clean single-call "
+                "isolation; where preservation is promised prove nonempty state, "
+                "deadlines, targets, status and multiplicity; observe "
                 "external attempts when rejected duplicates leave no stored effect; "
                 "verify promised restart/shutdown behavior across the real lifecycle"
             ),
@@ -308,7 +316,8 @@ def semantic_findings(
                 f"trace effective resource ownership for the {scope_label} through "
                 "fixtures and called factories/context managers: one pytest-managed "
                 "session loop for pytest-asyncio, session-owned resource creation and "
-                "migration/reversal, function-owned rollback/case state; a session "
+                "migration/reversal and per-case rollback in process, isolated "
+                "reset for external targets; check repeated bootstrap cost. A session "
                 "factory must not hide per-test bootstrap. Inspect all clock sources: "
                 "injected/accelerated clocks cannot replace real timestamp/TTL evidence "
                 "or run against unrelated database time; explicit public business dates "
@@ -409,9 +418,10 @@ def semantic_findings(
                 severity="MANUAL",
                 code="SEM009",
                 message=(
-                    "verify broker topology is absent from the contract-test surface: "
-                    "one private session/autouse fixture invokes the real production "
-                    "bootstrap in an isolated namespace, propagates setup errors, and "
+                    "apply the configured target boundary; verify broker topology is absent from the contract-test surface: "
+                    "for in-process targets one private session/autouse fixture uses "
+                    "real production bootstrap in an isolated namespace, propagates "
+                    "setup errors, and "
                     "leaves no competing consumer; teardown deletes isolated resources "
                     "without a topology spec, broker-state comparison, test_topology.py, "
                     "or inverse-topology teardown"

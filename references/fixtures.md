@@ -125,6 +125,10 @@ Do not use `del` to consume an ordering dependency, silence lint, release resour
 
 ## Configuration
 
+Application settings overrides below apply to in-process targets. For
+external characterization record the deployed profile and use only supported
+public inputs; an unavailable profile is a limitation, not a client override.
+
 Keep the base configuration recursively immutable and session-scoped. Derive a function-scoped copy per case, pass behavior-affecting overrides explicitly through parametrization, and make the application consume the derived object before startup. If the settings library permits mutable nested models/collections, use a verified deep copy or rebuild from immutable source data; a shallow `model_copy` plus an agreement not to mutate is insufficient isolation.
 
 ```python
@@ -167,15 +171,17 @@ Generated values are ordinary arrange-time function calls, never fixtures. A fix
 
 ## Application and API clients
 
+For an [external target](configuration.md#external-targets), bind a private HTTP transport to the verified isolated endpoint instead of constructing the application or binding its database. Reuse typed domain clients for prerequisite operations, the tested action and public reads. Keep URLs, authentication and wire mechanics out of test bodies. Preserve status, headers and payload when relevant, including expected errors. Share immutable factories and safe pools, not mutable actor sessions. Bound network I/O; do not retry the tested request.
+
 Give application lifecycle, surface HTTP mechanics, and pytest composition one owner each. In a new standard-layout suite use:
 
-- `tests/fixtures/application.py`: generic application construction, production-owned infrastructure composition, and lifespan; no HTTP transport or authorization details;
+- `tests/fixtures/application.py` (in-process only): generic application construction, production-owned infrastructure composition, and lifespan; no HTTP transport or authorization details;
 - `tests/test_<surface>/client.py`: transport, client/wrapper types, base URL, headers/cookies/tokens, open/close functions; no pytest fixtures, DB setup, dependency overrides, or lifespan;
 - `tests/test_<surface>/conftest.py`: fixture declarations and dependency composition only.
 
 Use role-specific names when a protocol has multiple layers:
 
-- `...Transport` owns generic in-process protocol/SDK mechanics and accepts component-owned paths, discriminators, or other current contract values explicitly;
+- `...Transport` owns generic target-appropriate protocol/SDK mechanics and accepts component-owned paths, discriminators, or other current contract values explicitly;
 - `...Connection` represents one accepted live protocol session;
 - `...Client` exposes functional/domain operations for one owning component.
 
@@ -243,13 +249,13 @@ async def authorized_api_client(
         yield client
 ```
 
-Use distinct unauthorized and authorized client instances over the same application and transaction. Prepare identity/session/token/cookie state through private fixtures and repositories without calling registration/login endpoints. Apply credentials through the application's real authorization mechanism; do not mock authorization or mutate `api_client` into the authorized client.
+Use distinct unauthorized and authorized client instances. For in-process targets share the application and transaction. For these in-process clients prepare identity/session/token/cookie state through private fixtures and repositories without calling registration/login endpoints. Apply credentials through the application's real authorization mechanism; do not mock authorization or mutate `api_client` into the authorized client.
 
 The `database_connection` argument above represents a production-owned composition hook; use the application's supported equivalent. In a SQLAlchemy project it accepts or binds the outer `Connection`/`AsyncConnection` matching the project's concurrency model, while production code internally creates and uses its normal ORM sessions on that connection. Test functions and test support then never import, request, construct, configure, or operate SQLAlchemy `Session`/`AsyncSession` objects or session factories; repositories use Core statement APIs. Another database stack uses its own supported low-level rollback binding and query API. If the application lacks any such boundary, report the blocker and request separate authorization to add/refactor a general production seam; never define a test-only ORM/provider solely for the suite.
 
 For an explicitly enabled concurrency contract, do not bind participants to that ordinary outer connection. A private concurrency environment fixture gives each production-composed participant its own normal committing connection and supplies separately named typed concurrency repositories for committed arrange/read/cleanup operations. Tests receive only those purposeful repositories and public clients, never engines, connection factories, transactions, or ORM sessions. All ordinary fixtures keep the shared rollback binding.
 
-The synthetic ASGI `base_url` never opens a socket. Never start Uvicorn/Gunicorn, bind a port, or call localhost for the application under test.
+For in-process targets the synthetic ASGI `base_url` never opens a socket. Never start Uvicorn/Gunicorn, bind a port, or call localhost for the application under test.
 
 Apply the same in-process rule to WebSockets. Keep raw ASGI queue/task mechanics in a generic transport module that accepts route and protocol inputs explicitly, then expose component-level handshake/session clients through the owning API surface. Expected pre-upgrade denial is a typed value returned by a handshake probe; do not require `pytest.raises` around an empty `async with ...: pass` block. A live-session context manager may raise a clear adapter exception when a test that requires acceptance is unexpectedly denied.
 
@@ -323,6 +329,8 @@ Pytest caches `_authorized_context` once for the test, so a test requesting the 
 Fixture contexts and helper results use named typed fields. Prefer frozen dataclasses or focused DTOs; do not return `dict[str, object]` or positional tuples for internal multi-value results. This context models cohesive preparation and is not a synthetic assertion aggregate. Dictionaries remain correct for natural mapping contracts such as JSON payloads, headers, settings overrides, and raw external wire bodies.
 
 ## One async runtime
+
+The loop invariant applies to the pytest process, including all imported support it executes. A genuinely separate process (e.g. a relay) owns its own loop. Verify the launch boundary; a filename or main guard does not authorize driving a loop from pytest.
 
 For an asyncio project using pytest-asyncio, use exactly one pytest-managed event loop from session setup through session teardown:
 

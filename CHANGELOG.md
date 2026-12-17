@@ -6,6 +6,32 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Changed
+
+- Explicit audit commands resolve clear in-scope test issues, escalate open
+  choices and reuse scoped decisions. Read-only assessments and static tools
+  stay read-only. Raw review tasks are not confirmed defects.
+- Plan scenario applicability and feasibility before writing tests. Require
+  transition evidence only where earlier state or actions could mask failure.
+- Support opt-in external HTTP characterization, reuse expensive infrastructure
+  with isolated state, and refine AST002, PAR001, LOOP001 and ENV002.
+
+### Existing-project actions
+
+#### PBB-MIG-REVIEW-BOUNDARIES-01 — Reconcile affected checks
+
+For owners with outstanding split-assertion, parameter, loop, Compose or
+repeat-call concerns, rerun scoped checks and verify the actual boundary.
+For selected replay/resume or staged effects, check that prior artifacts
+cannot satisfy the result. For repeated costly bootstraps, verify isolation
+and cost before changing lifetime. Apply [finding resolution](references/resolution.md)
+within migration authority. If already supported, report evidence and stop.
+Do not create a decision file without a resolution, add blanket correlation,
+reformat unaffected tests, enable external targets or Compose, or launch a
+full audit. Existing projects default to in-process without a config edit.
+
 ## [0.12.3] - 2026-12-08
 
 ### Changed
@@ -1223,7 +1249,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.0...v0.12.1

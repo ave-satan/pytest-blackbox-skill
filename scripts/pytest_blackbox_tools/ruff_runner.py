@@ -11,14 +11,11 @@ from tempfile import TemporaryDirectory
 
 from .models import Finding
 
-OVERLAPPING_FALLBACK_CODES = {"DB001", "LOOP001", "PY001", "TIME001", "WAIT001"}
+OVERLAPPING_FALLBACK_CODES = {"DB001", "PY001", "TIME001", "WAIT001"}
 
 _BANNED_APIS = {
     "anyio.sleep": "sleep is forbidden in tests",
-    "asyncio.Runner": "manual event-loop creation is forbidden",
-    "asyncio.new_event_loop": "multiple event loops are forbidden",
-    "asyncio.run": "manual event-loop driving is forbidden",
-    "asyncio.set_event_loop": "manual event-loop setup is forbidden",
+    # LOOP001 needs script-entry-point context unavailable to a banned API rule.
     "asyncio.sleep": "sleep is forbidden in tests",
     "freezegun": "time freezing is forbidden",
     "sqlalchemy.ext.asyncio.AsyncSession": (

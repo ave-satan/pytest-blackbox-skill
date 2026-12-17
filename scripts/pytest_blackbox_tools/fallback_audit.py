@@ -724,14 +724,165 @@ def is_json_call(node: ast.AST) -> bool:
     )
 
 
-def observation_root(node: ast.AST) -> str | None:
-    current = node
-    while isinstance(current, (ast.Attribute, ast.Subscript, ast.Call)):
-        if isinstance(current, (ast.Attribute, ast.Subscript)):
-            current = current.value
-        else:
-            current = current.func
-    return current.id if isinstance(current, ast.Name) else None
+def static_sequence(
+    node: ast.expr, constants: dict[str, ast.List | ast.Tuple]
+) -> ast.List | ast.Tuple | None:
+    if isinstance(node, ast.Name):
+        return constants.get(node.id)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = static_sequence(node.left, constants)
+        right = static_sequence(node.right, constants)
+        if left is None or right is None or type(left) is not type(right):
+            return None
+        # Bound expansion even for repeated doubling of earlier constants.
+        if len(left.elts) + len(right.elts) > 10000:
+            return None
+        elements = left.elts + right.elts
+        kind = type(left)
+    elif isinstance(node, (ast.Tuple, ast.List)):
+        if not any(isinstance(item, ast.Starred) for item in node.elts):
+            return node
+        elements = []
+        kind = type(node)
+        for item in node.elts:
+            if isinstance(item, ast.Starred):
+                part = static_sequence(item.value, constants)
+                if part is None or len(elements) + len(part.elts) > 10000:
+                    return None
+                elements.extend(part.elts)
+            else:
+                elements.append(item)
+    else:
+        return None
+    return ast.copy_location(kind(elts=elements, ctx=ast.Load()), node)
+
+
+class _SequenceChanges(_ScopeSymbols):
+    """Track uncertain writes inside control flow, excluding function bodies."""
+
+    def visit_Call(self, node: ast.Call) -> None:
+        if isinstance(node.func, ast.Attribute) and isinstance(
+            node.func.value, ast.Name
+        ):
+            self.bound.add(node.func.value.id)
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node: ast.Subscript) -> None:
+        if isinstance(node.ctx, (ast.Store, ast.Del)) and isinstance(
+            node.value, ast.Name
+        ):
+            self.bound.add(node.value.id)
+        self.generic_visit(node)
+
+
+def sequence_constants(tree: ast.Module) -> dict[str, ast.List | ast.Tuple]:
+    constants: dict[str, ast.List | ast.Tuple] = {}
+    seen: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value:
+            targets = (
+                statement.targets
+                if isinstance(statement, ast.Assign)
+                else [statement.target]
+            )
+            value = static_sequence(statement.value, constants)
+            for name in assigned_names(statement):
+                if (
+                    value is None
+                    or name in seen
+                    or not all(isinstance(t, ast.Name) for t in targets)
+                ):
+                    constants.pop(name, None)
+                else:
+                    constants[name] = value
+                seen.add(name)
+            if all(isinstance(t, ast.Name) for t in targets):
+                continue
+        changes = _SequenceChanges()
+        changes.visit(statement)
+        for name in changes.bound | changes.aliases.keys():
+            constants.pop(name, None)
+            seen.add(name)
+    return constants
+
+
+def standalone_calls(tree: ast.Module) -> set[int]:
+    """Only exempt code confined to the script entry point, never an entire path."""
+    guards = [
+        statement
+        for statement in tree.body
+        if isinstance(statement, ast.If)
+        and isinstance(statement.test, ast.Compare)
+        and isinstance(statement.test.left, ast.Name)
+        and statement.test.left.id == "__name__"
+        and len(statement.test.ops) == 1
+        and isinstance(statement.test.ops[0], ast.Eq)
+        and isinstance(statement.test.comparators[0], ast.Constant)
+        and statement.test.comparators[0].value == "__main__"
+    ]
+    if len(guards) != 1:
+        return set()
+    body = guards[0].body
+    guarded = [
+        stmt.value
+        for stmt in body
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+    ]
+    calls = {id(call) for call in guarded}
+    if not any(
+        isinstance(call.func, ast.Name) and call.func.id == "main" for call in guarded
+    ):
+        return calls
+    references = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id == "main"
+    ]
+    mains = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "main"
+    ]
+    if len(references) != 1 or len(mains) != 1 or mains[0].decorator_list:
+        return calls
+    pending: list[ast.AST] = list(mains[0].body)
+    while pending:
+        node = pending.pop()
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
+            continue
+        if isinstance(node, ast.Call):
+            calls.add(id(node))
+        pending.extend(ast.iter_child_nodes(node))
+    return calls
+
+
+def subprocess_command(node: ast.Call) -> tuple[str | None, ...]:
+    args = (
+        node.args[0]
+        if node.args
+        else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+    )
+    if isinstance(args, ast.Constant) and isinstance(args.value, str):
+        return (args.value,)
+    if not isinstance(args, (ast.List, ast.Tuple)):
+        return ()
+    return tuple(
+        arg.value
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+        else None
+        for arg in args.elts
+    )
+
+
+def uses_shell(node: ast.Call) -> bool:
+    return any(
+        kw.arg in {None, "executable"}
+        or kw.arg == "shell"
+        and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+        for kw in node.keywords
+    )
 
 
 class LambdaSkippingVisitor(ast.NodeVisitor):
@@ -809,6 +960,7 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
         "infrastructure",
         "layout",
         "prefer_test_classes",
+        "target",
         "test_concurrency",
     }
     unknown_keys = sorted(set(raw) - supported_keys)
@@ -816,6 +968,7 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
         errors.append("unsupported configuration keys: " + ", ".join(unknown_keys))
     version = raw.get("config_version")
     layout = raw.get("layout", "standard")
+    target = raw.get("target", Policy.target)
     compose = raw.get("compose_lifecycle", "disabled")
     external = raw.get("external_services", "intercept")
     infrastructure = raw.get("infrastructure", "existing-services")
@@ -827,6 +980,9 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
         errors.append(f"unsupported or missing config_version {version!r}")
     if not isinstance(layout, str) or layout not in {"standard", "preserve"}:
         errors.append(f"unsupported layout {layout!r}")
+    if not isinstance(target, str) or target not in {"in-process", "external"}:
+        errors.append("target must be 'in-process' or 'external'")
+        target = Policy.target
     if not isinstance(compose, str) or compose not in {"disabled", "enabled"}:
         errors.append(f"unsupported compose_lifecycle {compose!r}")
     if not isinstance(external, str) or external not in {
@@ -955,6 +1111,7 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
                 else "standard"
             ),
             prefer_test_classes=prefer_classes,
+            target=target,
             test_concurrency=test_concurrency,
             compose_lifecycle=(
                 compose
@@ -1029,12 +1186,14 @@ class Audit:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         aliases = import_aliases(tree)
+        constants = sequence_constants(tree)
         self.record_fixture_plugins(tree)
         fixtures = [node for node in functions if is_fixture(node, aliases)]
         collection = collect_test_nodes(path, tree, aliases, self.collection_options)
         tests = list(collection.tests)
         test_ids = {id(test.node) for test in tests}
         test_classes = collection.classes
+        method_constants: dict[int, dict[str, ast.List | ast.Tuple]] = {}
         for test_class in test_classes:
             methods = [
                 node
@@ -1045,6 +1204,16 @@ class Audit:
             class_tests = [node for node in methods if id(node) in test_ids]
             if not class_tests:
                 continue
+            shadows = _SequenceChanges()
+            for statement in test_class.body:
+                shadows.visit(statement)
+            visible = {
+                name: value
+                for name, value in constants.items()
+                if name not in shadows.bound and name not in shadows.aliases
+            }
+            for method in class_tests:
+                method_constants[id(method)] = visible
             collected_variants = has_multiple_param_rows(
                 test_class.decorator_list
             ) or any(
@@ -1110,7 +1279,12 @@ class Audit:
         self.audit_asyncio_loops(path, tree, tests, fixtures, aliases)
 
         self.audit_imports(path, tree)
-        self.audit_calls(path, tree, aliases)
+        self.audit_calls(
+            path,
+            tree,
+            aliases,
+            standalone=not tests and not fixtures and path.name != "conftest.py",
+        )
         self.audit_conftest(path, tree, fixtures)
         self.audit_fixture_module_ownership(path, tree, aliases)
         self.audit_assertion_helpers(
@@ -1189,6 +1363,7 @@ class Audit:
                 test.node,
                 (*test.inherited_decorators, *test.node.decorator_list),
                 aliases,
+                method_constants.get(id(test.node), constants),
             )
             self.audit_test_semantics(
                 path,
@@ -1400,8 +1575,8 @@ class Audit:
                     "CALL002",
                     path,
                     calls[1].lineno,
-                    f"{owner!r} is invoked {len(calls)} times; cite the authoritative "
-                    "repetition contract or reduce to one invocation",
+                    f"{owner!r} is invoked {len(calls)} times; separate prerequisites and "
+                    "observations from tested calls; justify repetition by contract",
                 )
 
         assigned_json_names = {
@@ -1449,28 +1624,34 @@ class Audit:
                 "the complete public value",
             )
 
-        split_roots: dict[str, int] = {}
+        split_keys: dict[str, set[str | int]] = {}
         for node in ast.walk(test):
             if not isinstance(node, ast.Assert):
                 continue
-            roots = {
-                root
-                for candidate in ast.walk(node.test)
-                if (root := observation_root(candidate)) is not None
-                and root.startswith("actual")
-                and "response" not in root
-            }
-            for root in roots:
-                split_roots[root] = split_roots.get(root, 0) + 1
-        for root, count in split_roots.items():
-            if count >= 3:
+            observed = (
+                node.test.left if isinstance(node.test, ast.Compare) else node.test
+            )
+            if not isinstance(observed, ast.Subscript) or not isinstance(
+                observed.slice, ast.Constant
+            ):
+                continue
+            key = observed.slice.value
+            if not isinstance(key, (str, int)):
+                continue
+            owner = observed.value
+            if isinstance(owner, ast.Call) and not is_json_call(owner):
+                continue
+            root = ast.unparse(owner)
+            split_keys.setdefault(root, set()).add(key)
+        for root, keys in split_keys.items():
+            if len(keys) >= 2:
                 self.add(
                     "WARNING",
                     "AST002",
                     path,
                     test.lineno,
-                    f"compound observation {root!r} is split across {count} "
-                    "assertions; prefer one exact/matcher equality",
+                    f"compound observation {root!r} has separate assertions for "
+                    f"{len(keys)} keys; prefer one exact/matcher equality",
                 )
 
     def audit_asyncio_defaults(self) -> None:
@@ -2090,22 +2271,17 @@ class Audit:
                         else "confirm Testcontainers as the internal infrastructure provider"
                     )
                     self.add(severity, "ENV001", path, line, message)
-                if module == "subprocess":
-                    self.add(
-                        "WARNING",
-                        "ENV002",
-                        path,
-                        line,
-                        "subprocess requires a documented no-library/API opt-in",
-                    )
 
     def audit_calls(
         self,
         path: Path,
         tree: ast.Module,
         aliases: dict[str, str],
+        *,
+        standalone: bool,
     ) -> None:
         call_names = resolved_call_names(tree)
+        entrypoint_calls = standalone_calls(tree) if standalone else set()
         forbidden_calls = {
             "time.sleep": ("WAIT001", "sleep is forbidden"),
             "asyncio.sleep": ("WAIT001", "sleep is forbidden"),
@@ -2140,7 +2316,11 @@ class Audit:
             violation = forbidden_calls.get(name) or forbidden_leaf_calls.get(leaf)
             if violation:
                 code, message = violation
-                self.add("ERROR", code, path, node.lineno, message)
+                if (
+                    code not in {"LOOP001", "LOOP002"}
+                    or id(node) not in entrypoint_calls
+                ):
+                    self.add("ERROR", code, path, node.lineno, message)
             if name in forbidden_session_calls:
                 self.add(
                     "ERROR",
@@ -2200,7 +2380,35 @@ class Audit:
                     node.lineno,
                     "verify this mutation does not replace application source/internal calls",
                 )
-            if name in {"subprocess.run", "subprocess.call", "subprocess.Popen"}:
+            if name in {
+                "subprocess.run",
+                "subprocess.call",
+                "subprocess.Popen",
+                "subprocess.check_call",
+                "subprocess.check_output",
+                "subprocess.getoutput",
+                "subprocess.getstatusoutput",
+            }:
+                command = subprocess_command(node)
+                shell = uses_shell(node) or leaf in {"getoutput", "getstatusoutput"}
+                lifecycle = (
+                    self.policy.compose_lifecycle == "enabled"
+                    and path.is_relative_to(self.tests_dir / "environment")
+                    and len(node.args) <= 1
+                    and not shell
+                    and command[:2] == ("docker", "compose")
+                    and len(command) > 2
+                    and command[2]
+                    in {"up", "down", "start", "stop", "rm", "logs", "ps", "port"}
+                )
+                if not lifecycle:
+                    self.add(
+                        "WARNING" if shell or command and command[0] else "MANUAL",
+                        "ENV002",
+                        path,
+                        node.lineno,
+                        "subprocess requires a documented no-library/API opt-in",
+                    )
                 literals = [
                     value.value.lower()
                     for value in ast.walk(node)
@@ -2429,6 +2637,7 @@ class Audit:
         test: ast.FunctionDef | ast.AsyncFunctionDef,
         decorators: Sequence[ast.expr],
         aliases: dict[str, str],
+        constants: dict[str, ast.List | ast.Tuple],
     ) -> None:
         parametrized_names: set[str] = set()
         validation_expected_status = False
@@ -2447,7 +2656,7 @@ class Audit:
                 continue
             parameter_names = self.parametrize_names(decorator.args[0])
             parametrized_names.update(parameter_names)
-            rows = decorator.args[1]
+            rows = static_sequence(decorator.args[1], constants)
             if path.name == "test_validation.py":
                 validation_expected_status = validation_expected_status or any(
                     parameter_name.lower().startswith("expected")
@@ -2478,14 +2687,14 @@ class Audit:
                 if ids_node is None:
                     for row in rows.elts:
                         self.audit_param_row(path, row)
-                elif isinstance(ids_node, (ast.List, ast.Tuple)):
+                elif (resolved_ids := static_sequence(ids_node, constants)) is not None:
                     valid_ids = all(
                         isinstance(value, ast.Constant)
                         and isinstance(value.value, str)
                         and bool(value.value.strip())
-                        for value in ids_node.elts
+                        for value in resolved_ids.elts
                     )
-                    if not valid_ids or len(ids_node.elts) != len(rows.elts):
+                    if not valid_ids or len(resolved_ids.elts) != len(rows.elts):
                         self.add(
                             "ERROR",
                             "PAR005",
@@ -2503,14 +2712,14 @@ class Audit:
                     )
             else:
                 self.add(
-                    "WARNING",
+                    "MANUAL",
                     "PAR001",
                     path,
                     decorator.lineno,
                     "dynamic parametrization rows require manual ID/value review",
                 )
             fresh = FreshValueVisitor(aliases)
-            fresh.visit(rows)
+            fresh.visit(rows or decorator.args[1])
             for call in fresh.calls:
                 self.add(
                     "ERROR",

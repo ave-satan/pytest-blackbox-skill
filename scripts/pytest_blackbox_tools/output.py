@@ -23,7 +23,7 @@ def render_concise(result: CheckResult) -> str:
     if result.semantic:
         if len(lines) > 1:
             lines.append("")
-        lines.append("Semantic review required:")
+        lines.append("Review tasks (not confirmed findings):")
         lines.extend(_line(finding) for finding in result.semantic)
     errors = sum(item.severity == "ERROR" for item in result.diagnostics)
     warnings = sum(item.severity == "WARNING" for item in result.diagnostics)
@@ -32,7 +32,7 @@ def render_concise(result: CheckResult) -> str:
             "",
             (
                 f"Found {errors} error(s), {warnings} warning(s), "
-                f"{len(result.semantic)} semantic review item(s)."
+                f"{len(result.semantic)} review task(s)."
             ),
         ]
     )

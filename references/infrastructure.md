@@ -13,6 +13,8 @@
 
 ## Reliability boundary
 
+Internal service, migration, transaction and topology rules below assume an in-process target. For an [external target](configuration.md#external-targets) the deployment owns those internals. External HTTP Services below are outbound dependencies, not the target itself; intercepting the pytest process cannot contain another process's traffic.
+
 Use real local database, Redis, RabbitMQ, S3-compatible storage, and equivalent internal dependencies to execute application-owned code. Do not test dependency-owned durability, replication, quorum, HA, failover, backup/restore, capacity, load, restart persistence, generic ordering, or filesystem behavior. Broker topology is not a test surface; the suite runs the real production bootstrap once as an environment invariant and fails setup if it errors.
 
 Choose the cheapest supported test configuration that preserves every semantic visible to the application. Ephemeral/non-durable test databases, queues, caches, and buckets are preferred when the operation cannot observe the omitted guarantee. Never gain speed by patching application code, bypassing the adapter that produces the tested artifact, changing an application-owned declaration, or weakening assertions. A typed application-owned performance double is allowed only through a supported composition seam and only under the contracts-reference conditions.
@@ -23,6 +25,10 @@ Do not create a generic `test_application/` startup/smoke group either. Applicat
 
 ## Environment lifecycle
 
+Isolate mutable **state**, not necessarily infrastructure. Reuse expensive stateless bootstrap at session/worker scope. For external characterization, prefer an existing isolated deployment with a fresh tenant or namespace per case, or a supported deterministic reset of an exclusively owned sandbox. Keep provisioning private; do not rebuild a stack per test by default. If a stronger boundary is needed, identify the leaking resource and compare startup, setup, reset and total suite cost before choosing it. Compose remains a separate explicit choice.
+
+Verify the external isolation/reset mechanism via public reads or lifecycle guarantees, including partial setup failure; avoid redundant per-test probes. Check repeat runs and changed order for leaks; account for parallel workers and delayed effects. Delete only test-owned data. A failed reset must surface and prevent further reuse of the dirty environment. If no safe reset or fresh isolated state is available, report a blocker.
+
 Select the environment policy during onboarding:
 
 - `infrastructure = "existing-services"` is the default: connect to already available protocol-compatible service instances;
@@ -32,7 +38,7 @@ Select the environment policy during onboarding:
 
 Whichever policy is selected, test cases remain unaware of provisioning and the suite still owns isolated logical resources. Do not run service managers or ad-hoc shell scripts.
 
-Create isolated logical resources through Python client/administrative APIs:
+For in-process targets create isolated logical resources through Python client/administrative APIs:
 
 - unique test database;
 - RabbitMQ vhost or equivalent enclosing namespace plus required credentials/permissions;
@@ -42,7 +48,7 @@ Create isolated logical resources through Python client/administrative APIs:
 
 Resource names must be unique across concurrent runs and workers. Use a run identifier plus the pytest worker identifier where applicable; do not rely only on generated-data output or its seed. Derive application configuration automatically from these resources with no separate manual test config.
 
-Bootstrap order:
+In-process bootstrap order:
 
 1. connect to available service administration APIs;
 2. create isolated logical resources;
@@ -57,7 +63,7 @@ Teardown reverses ownership safely in `yield`/`finally`: stop applications/backg
 
 Keep reusable implementation in focused `tests/environment/database.py`, `migrations.py`, `redis.py`, `broker.py`, `storage.py`, and `settings.py`; keep fixture orchestration in `tests/fixtures/`.
 
-Use Python/library/service APIs first. A subprocess is an opt-in last resort only after confirming no equivalent API exists. Localize it under `tests/environment/`, pass arguments without shell pipelines, validate exit status, return a typed result, guarantee cleanup, and report the exact limitation. Migrations never use this exception when the framework exposes an in-process API.
+Use Python/library/service APIs first. An enabled project-owned Compose lifecycle permits its dedicated lifecycle CLI under the wrapper safeguards below, not arbitrary exec/run commands. Otherwise a subprocess is an opt-in last resort only after confirming no equivalent API exists. Localize it under `tests/environment/`, pass arguments without shell pipelines, validate exit status, return a typed result, guarantee cleanup, and report the exact limitation. Migrations never use this exception when the framework exposes an in-process API.
 
 ## Migrations and database transactions
 
