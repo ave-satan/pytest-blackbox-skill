@@ -35,6 +35,7 @@ class Finding:
     code: str
     message: str
     column: int = 1
+    noqa_reason: str = ""
 
 
 @dataclass(frozen=True)

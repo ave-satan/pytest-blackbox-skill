@@ -57,7 +57,14 @@ The explicit `audit` command fixes clear test and support issues within the
 requested scope and asks about unresolved choices. Say **read-only** for an
 assessment without edits. The static CLI never repairs files. Its review
 tasks are questions, not confirmed defects. See [finding resolution](references/resolution.md)
-for how prior decisions are recorded and revalidated.
+for how to record and revalidate exceptions and manual decisions inline:
+
+```python
+client.submit(request)  # noqa: CALL002 retry after a lost response is contractual
+```
+
+The reason belongs to this line, not the whole rule. It avoids repeat
+questions after review, without changing raw diagnostics or exit codes.
 
 One suite can cover HTTP, WebSocket, CLI and broker operations together.
 `target` selects execution; `state_access` selects how tests arrange and inspect data.

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -1147,6 +1149,7 @@ class Audit:
         self.tests_dir = tests_dir
         self.policy = policy
         self.findings: list[Finding] = []
+        self.noqa_reasons: dict[tuple[Path, int, str], str] = {}
         self.fixtures: list[tuple[str, Path, int]] = []
         self.test_fixture_uses: list[tuple[Path, set[str]]] = []
         self.fixture_dependency_uses: list[tuple[Path, set[str]]] = []
@@ -1155,6 +1158,22 @@ class Audit:
         self.collection_options = pytest_ini_options(root)
         self.pytest_options = self.collection_options or {}
         self.uses_asyncio = False
+
+    def record_noqa(self, path: Path, source: str) -> None:
+        if "noqa:" not in source:
+            return
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            line, column = token.start
+            if token.type != tokenize.COMMENT or not token.line[:column].strip():
+                continue
+            match = re.fullmatch(
+                r"# noqa:\s+([A-Z]+[0-9]+)\s+([^\s,].*)",
+                token.string,
+            )
+            if match:
+                reason = match[2].strip()
+                if reason.isprintable():
+                    self.noqa_reasons[path, line, match[1]] = reason
 
     def add(
         self,
@@ -1168,7 +1187,12 @@ class Audit:
             display_path = str(path.relative_to(self.root))
         except ValueError:
             display_path = str(path)
-        self.findings.append(Finding(display_path, line, severity, code, message))
+        reason = ""
+        if severity in {"WARNING", "MANUAL"}:
+            reason = self.noqa_reasons.get((path, line, code), "")
+        self.findings.append(
+            Finding(display_path, line, severity, code, message, noqa_reason=reason)
+        )
 
     def run(self) -> list[Finding]:
         for path in sorted(self.tests_dir.rglob("*.py")):
@@ -1188,6 +1212,7 @@ class Audit:
             self.add("ERROR", "PY001", path, line, f"cannot parse file: {error}")
             return
 
+        self.record_noqa(path, source)
         functions = [
             node
             for node in tree.body
@@ -2062,9 +2087,11 @@ class Audit:
             ):
                 continue
             try:
-                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                source = path.read_text(encoding="utf-8")
+                tree = ast.parse(source, filename=str(path))
             except (OSError, UnicodeError, SyntaxError):
                 continue
+            self.record_noqa(path, source)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Dict):
                     for index, key in enumerate(node.keys):

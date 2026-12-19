@@ -6,6 +6,25 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-19
+
+### Changed
+
+- Keep exceptions and resolved manual checks beside the relevant code as
+  `# noqa: CODE short reason`. No separate decision log is required.
+
+### Existing-project actions
+
+#### PBB-MIG-INLINE-DECISIONS-01 — Move reusable decisions into code
+
+When a legacy `pytest-blackbox-decisions.md` or equivalent contains relevant
+decisions, revalidate each scoped reason and [place it inline](references/resolution.md#reuse-decisions)
+where authorized. Skip equivalent annotations; do not copy stale decisions,
+invent anchors or silence diagnostics. Report ambiguous or unplaced entries.
+Verify scoped checks and preserve unrelated comments. Do not delete the
+legacy file or edit project lint settings without explicit permission.
+With no legacy decisions, no migration is needed.
+
 ## [0.14.0] - 2026-12-17
 
 ### Changed
@@ -1270,7 +1289,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.2...v0.12.3

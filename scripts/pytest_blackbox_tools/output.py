@@ -9,9 +9,10 @@ from .models import CheckResult, Finding
 
 
 def _line(finding: Finding) -> str:
+    note = f" [noqa: {finding.noqa_reason}]" if finding.noqa_reason else ""
     return (
         f"{finding.path}:{finding.line}:{finding.column}: "
-        f"{finding.code} {finding.message} [{finding.severity.lower()}]"
+        f"{finding.code} {finding.message} [{finding.severity.lower()}]{note}"
     )
 
 
@@ -39,13 +40,20 @@ def render_concise(result: CheckResult) -> str:
     return "\n".join(lines)
 
 
+def _record(finding: Finding) -> dict[str, object]:
+    record = asdict(finding)
+    if not finding.noqa_reason:
+        del record["noqa_reason"]
+    return record
+
+
 def render_json(result: CheckResult) -> str:
     return json.dumps(
         {
             "mode": result.mode,
             "scopes": list(result.scopes),
-            "diagnostics": [asdict(item) for item in result.diagnostics],
-            "semantic": [asdict(item) for item in result.semantic],
+            "diagnostics": [_record(item) for item in result.diagnostics],
+            "semantic": [_record(item) for item in result.semantic],
             "summary": {
                 "errors": sum(item.severity == "ERROR" for item in result.diagnostics),
                 "warnings": sum(

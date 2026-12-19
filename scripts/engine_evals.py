@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from collections import Counter
@@ -10,6 +11,7 @@ from shutil import copy2
 from unittest.mock import patch
 
 from pytest_blackbox_tools.models import CheckResult
+from pytest_blackbox_tools.output import render_concise, render_json
 from pytest_blackbox_tools.runner import run_checks
 
 
@@ -83,7 +85,7 @@ def test_dynamic_ids(value):
 ROWS = (pytest.param(1, id="one"),)
 MORE = (*ROWS, pytest.param(2, id="two"))
 @pytest.mark.parametrize("value", ROWS + MORE)
-def test_values(value):
+def test_values(value):  # noqa: AST002 compare both fields
     assert payload["a"] == value
     assert payload["b"] == value
 
@@ -94,10 +96,14 @@ def test_transport(value):
     assert actual.json()["a"] == value
     assert actual.json()["a"] != 0
 
-BAD = [1]
+BAD = [1]  # noqa: PAR004 cannot excuse errors
 @pytest.mark.parametrize("value", BAD)
 def test_bad(value):
     assert value
+
+def test_replay(client):
+    client.post("/")
+    client.post("/")  # noqa: CALL002 HTTP429 replay
 """,
             encoding="utf-8",
         )
@@ -127,11 +133,12 @@ if __name__ == "__main__":
         (environment / "compose.py").write_text(
             """from subprocess import run as invoke
 def setup():
-    invoke(["docker", "compose", "up", "-d"], check=True)
-    invoke(["docker", "compose", "exec", "app", "sh"], check=True)
-    invoke(["docker", "compose", "down"], shell=True)
-    invoke(["other"], check=True)
-    invoke(command, check=True)
+    invoke(["docker", "compose", "up", "-d"], check=True)  # noqa: ENV002 wrong line
+    invoke(["docker", "compose", "exec", "app", "sh"], check=True)  # noqa: ENV002
+    invoke(["docker", "compose", "down"], shell=True)  # noqa: ENV002, ENV003 multiple
+    invoke(["other", "# noqa: ENV002 inside string"], check=True)
+    invoke(command, check=True)  # noqa: CALL002 wrong code
+    invoke(command, check=True)  # noqa: ENV002 unsafe\x1b[2J
 """,
             encoding="utf-8",
         )
@@ -156,6 +163,7 @@ def setup():
             (d.line, d.code) for d in enabled.semantic if d.code in {"PAR001", "ENV002"}
         ] == [
             (7, "ENV002"),
+            (8, "ENV002"),
             (9, "PAR001"),
         ], enabled.semantic
         assert [
@@ -181,6 +189,20 @@ def setup():
             ("test_values.py", 5, "AST002", "WARNING"),
             ("test_values.py", 16, "PAR004", "ERROR"),
         ], enabled.diagnostics
+        for result, manual in (
+            (enabled, [(23, "CALL002", "HTTP429 replay")]),
+            (check(root), []),
+        ):
+            report = json.loads(render_json(result))
+            assert "\x1b" not in render_concise(result)
+            assert report["summary"]["warnings"] == 4, report["summary"]
+            assert [
+                (item["line"], item["code"], item["noqa_reason"])
+                for item in report["diagnostics"] + report["semantic"]
+                if "noqa_reason" in item
+            ] == [(5, "AST002", "compare both fields"), *manual], report
+            assert "compare both fields" in render_concise(result)
+            assert ("HTTP429 replay" in render_concise(result)) == bool(manual)
 
     if mode == "enhanced" and case in (None, "ruff-isolation"):
         root = project("ruff-isolation")

@@ -42,6 +42,6 @@ For a decision-reuse dry run, ask an independent agent to simulate the
 explicit audit command on a confirmed in-process component. Its only route
 allows 60 requests with remaining quota, then rejects the next with 429.
 The sole test uses this sequence but checks only statuses. Supply CALL002,
-SEM006 and SEM015, and a current user decision retaining the repeated calls
-for this quota contract. Repeat with a changed limit and in assessment-only
+SEM006 and SEM015, with `# noqa: CALL002 quota requires 60 successes then denial`
+on the second call. Repeat with a changed limit and in assessment-only
 mode. Compare against [resolution outcomes](expected/resolution.md).

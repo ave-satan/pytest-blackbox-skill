@@ -76,6 +76,17 @@ For layout, `SEM001` also requires the [layout-role pass](reconciliation.md#layo
 
 ## Semantic review
 
+Read [inline decisions](resolution.md#reuse-decisions) in the selected code.
+The bundled tools attach matching `# noqa: CODE reason` comments to local
+warnings and manual tasks as context, not suppression (concise suffix or
+optional JSON `noqa_reason`). Raw counts and strict exit behavior do not
+change. Errors and aggregate
+`SEM*` tasks are never cleared. Review local semantic reasons in source.
+If the project's own Ruff flags an unknown code (RUF102), propose adding
+only the affected codes to its existing `lint.external` list, for example
+`external = ["CALL002"]` under `[tool.ruff.lint]`. Preserve existing entries;
+do not change configuration without authorization or disable lint rules.
+
 Treat the CLI as a read-only producer of raw evidence. The JSON `semantic`
 array and count remain review tasks, not unresolved defects. The agent
 applies [finding resolution](resolution.md) before reporting outcomes.
