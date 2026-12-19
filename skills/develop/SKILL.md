@@ -7,7 +7,7 @@ description: Implement or change Python application behavior through a contract-
 
 Read the complete [shared policy](../../core/POLICY.md) and follow its mandatory trigger map. Before support or implementation design, read [Contract-first test-first workflow](../../references/contracts.md#contract-first-test-first-workflow) and [Requirements-first business cases](../../references/contracts.md#requirements-first-business-cases). Finish confirmed onboarding before test edits when policy is absent.
 
-Keep the task plan aligned to these phases:
+Apply the [scenario gate](../../references/reconciliation.md#scenario-gate) before edits, on the red case set and again during verification. Keep the task plan aligned to these phases:
 
 1. **Contract:** show the requirements-derived business-case catalog first, even without implementation. Then read and apply the full scoped [reconciliation protocol](../../references/reconciliation.md), including owning-component contract drift, scope conflicts, layout roles, and forward/reverse authority. Resolve material ambiguity before encoding expected truth.
 2. **Red:** write all currently known scoped cases and support before production behavior. Follow the canonical workflow's meaningful-red, registration-only skeleton, and unexpectedly-green gates. Keep business/domain-rejection cases separate from mandatory applicable validation/access/technical-error/metrics and dedicated aspects.

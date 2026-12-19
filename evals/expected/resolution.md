@@ -13,4 +13,5 @@
 - If the user accepts a gap without action, record the scoped reason inline
   on the owning test when authorized, not in a separate file. On the next
   unchanged run show the residual risk and incomplete
-  status without reopening the request. A raw diagnostic still counts.
+  status without reopening the request. A matching local warning or manual
+  task appears only in JSON `annotated`; errors and checklist items remain.

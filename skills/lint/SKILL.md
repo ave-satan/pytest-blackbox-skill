@@ -9,4 +9,4 @@ Read the complete [shared policy](../../core/POLICY.md) and [tooling reference](
 
 Pass named owning test paths through repeatable `--scope`; omit scope only for an explicitly project-wide lint pass. The checker still indexes the whole suite for cross-file evidence. If policy is missing, the shared read-only discovery/temporary-policy path does not authorize config or dependency writes.
 
-Report mode and every error/warning. Lint emits no `SEM*`, inventories no public contracts, and proves no semantic completeness. Route bounded semantic review to `review`; only an explicit full-suite/complete-component audit selects `audit`.
+Report mode, errors and active warnings. Check relevant inline decisions in source or JSON `annotated` when evidence changes; do not repeat resolved warnings. Lint emits no `SEM*`, inventories no public contracts, and proves no semantic completeness. Route bounded semantic review to `review`; only an explicit full-suite/complete-component audit selects `audit`.

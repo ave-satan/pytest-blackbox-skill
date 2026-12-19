@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from shutil import copy2
@@ -149,9 +150,13 @@ def setup():
         assert Counter(
             d.code for d in disabled.diagnostics if d.code in {"ENV002", "ENV003"}
         ) == {
-            "ENV002": 4,
+            "ENV002": 3,
             "ENV003": 3,
         }, disabled.diagnostics
+        assert [(d.line, d.code) for d in disabled.annotated] == [
+            (3, "ENV002"),
+            (5, "AST002"),
+        ]
         (root / "pyproject.toml").write_text(
             config.replace(
                 'compose_lifecycle = "disabled"', 'compose_lifecycle = "enabled"'
@@ -186,7 +191,6 @@ def setup():
             ("compose.py", 5, "ENV002", "WARNING"),
             ("compose.py", 6, "ENV002", "WARNING"),
             ("worker.py", 3, "LOOP001", "ERROR"),
-            ("test_values.py", 5, "AST002", "WARNING"),
             ("test_values.py", 16, "PAR004", "ERROR"),
         ], enabled.diagnostics
         for result, manual in (
@@ -195,14 +199,53 @@ def setup():
         ):
             report = json.loads(render_json(result))
             assert "\x1b" not in render_concise(result)
-            assert report["summary"]["warnings"] == 4, report["summary"]
+            assert report["summary"]["warnings"] == 3, report["summary"]
+            assert report["summary"]["annotated"] == 1 + len(manual)
             assert [
                 (item["line"], item["code"], item["noqa_reason"])
-                for item in report["diagnostics"] + report["semantic"]
-                if "noqa_reason" in item
+                for item in report["annotated"]
             ] == [(5, "AST002", "compare both fields"), *manual], report
-            assert "compare both fields" in render_concise(result)
-            assert ("HTTP429 replay" in render_concise(result)) == bool(manual)
+            assert "AST002" not in render_concise(result)
+            assert "CALL002" not in render_concise(result)
+
+        root = project("inline-decisions")
+        target = root / "tests" / "test_replay.py"
+        source = """def test_replay(client):  # noqa: AST002 compare both fields
+    client.post("/")  # noqa: SEM001 reviewed this case
+    client.post("/")  # noqa: CALL002 contractual replay
+    assert payload["a"] == 1
+    assert payload["b"] == 2
+"""
+        target.write_text(source, encoding="utf-8")
+        reviewed = check(root, semantic=True)
+        report = json.loads(render_json(reviewed))
+        assert report["diagnostics"] == [], report
+        assert any(item["code"] == "SEM001" for item in report["semantic"])
+        summary = report["summary"]
+        assert summary["checklist"] == summary["semantic"] == len(report["semantic"])
+        assert summary["local_review"] == 0 and summary["annotated"] == 2
+        assert "0 local review task(s)" in render_concise(reviewed)
+        for content, expected in ((source, 0), (source.replace("noqa:", "note:"), 1)):
+            target.write_text(content, encoding="utf-8")
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(Path(__file__).with_name("audit_suite.py")),
+                    str(root),
+                    "--mode",
+                    mode,
+                    "--strict",
+                    "--output-format",
+                    "json",
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+            assert run.returncode == expected, (run.stdout, run.stderr)
+            summary = json.loads(run.stdout)["summary"]
+            assert summary["warnings"] == summary["local_review"] == expected, summary
 
     if mode == "enhanced" and case in (None, "ruff-isolation"):
         root = project("ruff-isolation")

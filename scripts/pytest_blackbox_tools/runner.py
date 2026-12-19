@@ -175,9 +175,8 @@ def run_checks(
             )
 
     fallback = Audit(root, tests_dir, policy).run()
-    manual = [finding for finding in fallback if finding.severity == "MANUAL"]
-    mechanical = [finding for finding in fallback if finding.severity != "MANUAL"]
     if use_enhanced:
+        mechanical = [finding for finding in fallback if finding.severity != "MANUAL"]
         # Fallback owns the canonical policy diagnostics, even if Ruff fails.
         overlap = {
             (finding.path, finding.line)
@@ -203,20 +202,26 @@ def run_checks(
         Finding("pyproject.toml", 1, config_severity, "CFG001", message)
         for message in policy_errors
     )
-    diagnostics.extend(
-        finding for finding in mechanical if _finding_in_scope(root, finding, scopes)
-    )
+    manual = []
+    annotated = []
+    for finding in fallback:
+        if finding.severity == "MANUAL" and not include_semantic:
+            continue
+        if not _finding_in_scope(root, finding, scopes):
+            continue
+        if finding.noqa_reason:
+            annotated.append(finding)
+        elif finding.severity == "MANUAL":
+            manual.append(finding)
+        else:
+            diagnostics.append(finding)
     if include_semantic:
-        manual = [
-            finding for finding in manual if _finding_in_scope(root, finding, scopes)
-        ]
         manual.extend(semantic_findings(root, tests_dir, policy, scopes=scopes))
-    else:
-        manual = []
     mode = "enhanced" if use_enhanced else "fallback"
     return CheckResult(
         mode,
         tuple(sorted(diagnostics)),
         tuple(sorted(manual)),
         scope_names,
+        annotated=tuple(sorted(annotated)),
     )

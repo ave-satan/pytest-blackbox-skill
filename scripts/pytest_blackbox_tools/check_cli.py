@@ -29,7 +29,7 @@ def _parse_args(argv: Iterable[str] | None, *, command: str) -> argparse.Namespa
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="return a failing exit code for warnings as well as errors",
+        help="return a failing exit code for active warnings as well as errors",
     )
     parser.add_argument(
         "--scope",

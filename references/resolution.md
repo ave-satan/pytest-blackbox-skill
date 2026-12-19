@@ -11,7 +11,7 @@ within their existing scope; never turn a scoped check into a suite refactor.
 
 ## Triage and act
 
-1. Separate raw diagnostics from review tasks. Evaluate each applicable
+1. Separate active diagnostics from review tasks. Evaluate each applicable
    manual item (including `CALL002` and dynamic parameters) against the actual
    boundary and the scenario matrix. An emitted question is not a defect.
    Check existing decisions below **before** proposing work or prompting.
@@ -65,15 +65,17 @@ publisher.send(event)  # noqa: CALL002 contract requires replay of the same even
 A current decision takes precedence over generic instructions to ask again
 about the same issue (including ambiguous or unsourced behavior). A decision
 to take no action is not a new product requirement. It removes repeat prompts
-and proposed work, **not** raw diagnostics, mandatory requirements, failing
-checks or uncovered promises.
+and proposed work, **not** errors, mandatory requirements, failing tests
+or uncovered promises. If a reason no longer holds, report the actual
+unresolved problem even if the CLI still lists it under `annotated`.
 Accepted residual risks stay visible separately and still limit conformance.
 Never cache a complete census, green run or entire semantic rule.
 
 ## Report
 
-Keep raw error/warning counts and exit status separate from review tasks
-(reviewed including reused vs pending) and confirmed outcomes (verified
-fixes, open findings, blockers, accepted risks). Give evidence for changes
-and decisions, and the applicable reconciliation counts. Do not paste the
-checklist back as open findings or imply zero findings from a clean lint.
+Keep active error/warning counts and exit status separate from confirmed
+outcomes (verified fixes, open findings, blockers, accepted risks). Give
+evidence for changes and the applicable reconciliation counts. Evaluate
+the checklist yourself. Do not present its size as pending work, repeat
+resolved items, or ask the user to process a list of prompts. Report only
+concrete unresolved issues as findings. Clean lint is not semantic proof.

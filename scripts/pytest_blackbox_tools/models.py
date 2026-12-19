@@ -44,3 +44,4 @@ class CheckResult:
     diagnostics: tuple[Finding, ...]
     semantic: tuple[Finding, ...]
     scopes: tuple[str, ...] = ()
+    annotated: tuple[Finding, ...] = ()

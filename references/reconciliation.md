@@ -10,6 +10,10 @@ coverage/completeness review/audit, read and apply **every section below** withi
 the selected scope. Conditional examples/dimensions apply when their contract
 exists; mark non-applicability explicitly, not by silently skipping a pass.
 
+A full test-suite or component refactor to this policy requires full scoped
+reconciliation, even from green. Preserve existing valid evidence and verify
+before/after correspondence alongside the [scenario gate](#scenario-gate).
+
 A green, purely behavior-preserving structural repair (or review of that diff)
 uses this narrower path instead. Record its objective and green baseline, then
 verify before/after correspondence of collected cases/parameter rows and every
@@ -115,7 +119,8 @@ Each row records:
 - expected public response, event, settlement, or other direct observation;
 - expected created/changed artifacts;
 - explicitly promised absent or unchanged artifacts;
-- owning collected test node;
+- actual collected pytest node ID including parameter ID where applicable,
+  or an explicit evidence gap (a planned ID is never collection evidence);
 - reconciliation status.
 
 Keep evidence types distinct: a collected regression case, a one-off script,
@@ -149,6 +154,40 @@ Use exactly these statuses:
 Do not claim the selected scope complete while any row is `partial`, `missing`,
 `ambiguous`, or `unsourced`. Report all five status counts even when some are
 zero.
+
+## Scenario gate
+
+Apply to `write`, `develop`, `audit` and full test refactors within the
+requested boundary. Never expand a narrow repair, migration or read-only
+request. Full operation coverage does not establish scenario coverage.
+
+1. **Before edits**, enumerate all in-scope scenarios from requirements,
+   including non-business dimensions. Reconcile available source candidates
+   and existing collection into the [matrix](#transient-evidence-matrix).
+   For each scenario identify the exact row of a parametrized test or
+   individual case and which check would fail for each broken promise.
+   Keep missing evidence explicit.
+2. **After assembling the cases**, collect, run and verify the selection,
+   then search again from scratch. Set aside the matrix, test tree and
+   previous findings. Independently derive scenarios from the requirements
+   and challenge them against available registrations and source conditions
+   (public variations for opaque targets). Only then compare this fresh list
+   with the matrix, actual node IDs and distinguishing assertions. Include
+   previously omitted scenarios and weak or absent observations.
+3. **Repeat without waiting for a prompt.** For every confirmed, feasible,
+   authorized gap, add the missing case or strengthen its checks, update the
+   matrix, rerun affected verification and repeat step 2. In `develop`, run
+   the fresh search on the test set before production changes and again after
+   implementation; return to the [test-first gates](contracts.md#contract-first-test-first-workflow)
+   before changing any newly implicated behavior. Never encode a bug as truth.
+4. Stop when a fresh comparison finds no actionable gaps or progress is
+   blocked. In read-only mode compare once and report without edits. Continue
+   independent work; never retry an unchanged blocker. For unresolved authority,
+   access or observability, give the affected scenario, risk, options and
+   recommended decision via [finding resolution](resolution.md). Ask for the
+   needed choice without reopening current decisions. If another pass
+   makes no progress, report the blocker instead of looping. Blocked rows retain
+   their actual status; stopping does not establish completeness.
 
 ## Bidirectional reconciliation
 
@@ -411,6 +450,9 @@ Limit this pass to the requested owning component and changed shared support.
 It is not permission for an unrelated full-suite refactor.
 
 ## Completion report
+
+Where the scenario gate applies, state what the last independent search
+found, which gaps were closed and verified, and why any remain open.
 
 Report the selected boundary, authoritative sources, matrix counts by status,
 resolved source-only candidates, excluded non-contract surfaces, collected

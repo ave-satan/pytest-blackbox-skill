@@ -6,6 +6,19 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-20
+
+### Changed
+
+- Re-derive scenarios independently and close verified coverage gaps within
+  scope during test writing, development, audits and full test refactors.
+  No migration required.
+- Move local warnings and manual tasks with a matching inline reason out of
+  concise output and active counts into JSON `annotated`. Only active warnings
+  fail `--strict` in addition to errors. Split the `semantic` total into
+  `local_review` and `checklist` counts. Consumers needing all previous
+  records should also read `annotated` by severity. No project edits required.
+
 ## [0.15.0] - 2026-12-19
 
 ### Changed
@@ -1289,7 +1302,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.12.3...v0.13.0

@@ -63,8 +63,10 @@ for how to record and revalidate exceptions and manual decisions inline:
 client.submit(request)  # noqa: CALL002 retry after a lost response is contractual
 ```
 
-The reason belongs to this line, not the whole rule. It avoids repeat
-questions after review, without changing raw diagnostics or exit codes.
+The reason belongs to this line, not the whole rule. Matching local warnings
+and review tasks move to JSON `annotated` instead of recurring in concise
+output or failing `--strict`. Errors and the agent's semantic checklist
+remain active. Recheck the reason when the supporting evidence changes.
 
 One suite can cover HTTP, WebSocket, CLI and broker operations together.
 `target` selects execution; `state_access` selects how tests arrange and inspect data.
