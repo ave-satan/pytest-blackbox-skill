@@ -6,20 +6,13 @@ import ast
 import io
 import re
 import tokenize
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .models import Finding, Policy
-
-try:
-    import tomllib  # type: ignore[import-not-found]
-except ModuleNotFoundError:
-    try:
-        import tomli as tomllib  # type: ignore[import-not-found,no-redef]
-    except ModuleNotFoundError:
-        tomllib = None  # type: ignore[assignment]
 
 
 @dataclass(frozen=True)
@@ -432,8 +425,6 @@ def pytest_marks(statements: Sequence[ast.stmt]) -> tuple[ast.expr, ...]:
 
 
 def pytest_ini_options(root: Path) -> dict[str, object] | None:
-    if tomllib is None:
-        return None
     pyproject = nearest_pyproject(root)
     config_directories: list[Path] = []
     for directory in (root, *root.parents):
@@ -936,16 +927,18 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
     pyproject = nearest_pyproject(root)
     if not pyproject.is_file():
         return Policy(), ["pyproject.toml is absent; run project onboarding"]
-    if tomllib is None:
-        return Policy(configured=True), [
-            "TOML parser unavailable; run with Python 3.11+ or install tomli"
-        ]
+    return _read_policy(pyproject)
+
+
+def _read_policy(path: Path) -> tuple[Policy, list[str]]:
     try:
-        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError) as error:
-        return Policy(configured=True), [f"cannot read pyproject.toml: {error}"]
+        return Policy(configured=True), [f"cannot read {path.name}: {error}"]
     tool = data.get("tool")
-    if not isinstance(tool, dict) or "pytest-blackbox" not in tool:
+    if "tool" in data and not isinstance(tool, dict):
+        return Policy(configured=True), ["[tool] must be a table"]
+    if tool is None or "pytest-blackbox" not in tool:
         return Policy(), ["[tool.pytest-blackbox] is absent; run project onboarding"]
     raw = tool.get("pytest-blackbox")
     if not isinstance(raw, dict):
@@ -1141,6 +1134,15 @@ def load_policy(root: Path) -> tuple[Policy, list[str]]:
         ),
         errors,
     )
+
+
+def load_temporary_policy(path: Path) -> tuple[Policy, list[str]]:
+    if not path.is_file():
+        return Policy(), ["temporary policy must be a readable TOML file"]
+    policy, errors = _read_policy(path)
+    if policy.dependency_group is not None:
+        errors.append("temporary policy cannot enable dependency_group")
+    return policy, errors
 
 
 class Audit:
@@ -1935,7 +1937,11 @@ class Audit:
                     ):
                         continue
                     owner = node.func.value
-                    if isinstance(owner, ast.Name) and owner.id in {"self", "cls"}:
+                    if isinstance(owner, ast.Name) and owner.id in {
+                        "self",
+                        "cls",
+                        class_node.name,
+                    }:
                         continue
                     self.add(
                         "ERROR",
@@ -2318,6 +2324,7 @@ class Audit:
     ) -> None:
         call_names = resolved_call_names(tree)
         entrypoint_calls = standalone_calls(tree) if standalone else set()
+        messaging = "messaging" in path.relative_to(self.tests_dir).parts
         forbidden_calls = {
             "time.sleep": ("WAIT001", "sleep is forbidden"),
             "asyncio.sleep": ("WAIT001", "sleep is forbidden"),
@@ -2365,7 +2372,7 @@ class Audit:
                     node.lineno,
                     "SQLAlchemy session APIs are forbidden in test support",
                 )
-            if leaf == "wait_for" and "messaging" in path.parts:
+            if leaf == "wait_for" and messaging:
                 self.add(
                     "ERROR",
                     "WAIT002",
@@ -2373,7 +2380,7 @@ class Audit:
                     node.lineno,
                     "messaging must use deterministic completion and no-wait collection",
                 )
-            if leaf == "get" and "messaging" in path.parts:
+            if leaf == "get" and messaging:
                 fail = next(
                     (
                         keyword.value

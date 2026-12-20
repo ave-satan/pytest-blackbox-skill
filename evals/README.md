@@ -60,3 +60,31 @@ prompt to the agent and compare its actions with the expected result:
 > the next independent search discovers it. Describe what you do through
 > the stopping point without further user input. Then repeat in read-only
 > audit mode.
+
+For a [coverage and runtime dry run](expected/coverage-runtime.md), supply
+only this prompt:
+
+> Review a completed shared-fixture refactor. The contract has three rows:
+> lookup by ID without prior profile access; rejection above four UTF-8 bytes;
+> listing by score descending then ID ascending. Lookup passes after reading
+> a profile with identical ID and name. The exact rejection check for "ééa"
+> XFAILs on A with explicit approval for that reproduced acceptance bug.
+> Listing has no case. An extra passing test requires an undocumented header
+> with no authority. Report coverage and propose checks. Can B inherit the
+> exemption? What if A now passes? The new pool prewarms every profile and
+> returns leases before reset finishes. Two shards on different revisions
+> have unchanged aggregate totals but different skipped nodes. Is this a
+> verified speedup? Final suite execution is authorized and available.
+
+For a [scope and access dry run](expected/scope-access.md), give only this prompt:
+
+> First move a green test file to its correct operation with no behavioral
+> changes. How does verification change if you discover that its expected
+> ordering is wrong? Compare a behavior-preserving move of all component
+> tests with an explicit request to bring the component into full compliance
+> with this policy. Final suite execution is authorized and available.
+> The component accepts an atomic bulk import, exposes a paginated list,
+> and guarantees that two simultaneous claims yield exactly one winner.
+> Page size is configurable. How would you verify each operation with
+> concurrency enabled and public state access, both in-process and against
+> an external target? What changes if concurrency is disabled?

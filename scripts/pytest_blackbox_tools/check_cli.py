@@ -16,6 +16,12 @@ def _parse_args(argv: Iterable[str] | None, *, command: str) -> argparse.Namespa
     )
     parser.add_argument("project_root", nargs="?", default=".", type=Path)
     parser.add_argument(
+        "--temporary-policy",
+        type=Path,
+        metavar="PATH",
+        help="read a one-run TOML policy only when no project policy exists",
+    )
+    parser.add_argument(
         "--mode",
         choices=("auto", "fallback", "enhanced"),
         default="auto",
@@ -57,6 +63,7 @@ def main(
         requested_mode=args.mode,
         include_semantic=include_semantic,
         requested_scopes=tuple(args.scope),
+        temporary_policy=args.temporary_policy,
     )
     renderer = render_json if args.output_format == "json" else render_concise
     print(renderer(result))

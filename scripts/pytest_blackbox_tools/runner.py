@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .fallback_audit import Audit, load_policy, nearest_pyproject
+from .fallback_audit import Audit, load_policy, load_temporary_policy, nearest_pyproject
 from .fallback_discover import dependency_names, read_pyproject
 from .models import CheckResult, Finding
 from .ruff_runner import OVERLAPPING_FALLBACK_CODES, run_ruff
@@ -106,6 +106,7 @@ def run_checks(
     requested_mode: str,
     include_semantic: bool,
     requested_scopes: tuple[Path, ...] = (),
+    temporary_policy: Path | None = None,
 ) -> CheckResult:
     tests_dir = root / "tests"
     if not tests_dir.is_dir():
@@ -124,8 +125,25 @@ def run_checks(
         return CheckResult("fallback", tuple(sorted(scope_errors)), (), scope_names)
 
     policy, policy_errors = load_policy(root)
-    status = toolchain_status()
+    if temporary_policy is not None:
+        if policy.configured:
+            policy_errors = policy_errors or [
+                "--temporary-policy cannot override [tool.pytest-blackbox]"
+            ]
+            source = "pyproject.toml"
+        else:
+            policy, policy_errors = load_temporary_policy(temporary_policy)
+            source = str(temporary_policy)
+        if policy_errors:
+            errors = tuple(
+                Finding(source, 1, "ERROR", "CFG001", message)
+                for message in policy_errors
+            )
+            return CheckResult("fallback", errors, (), scope_names)
     dependency_opt_in = policy.dependency_group is not None
+    status = toolchain_status(
+        check_versions=dependency_opt_in and requested_mode != "fallback"
+    )
     use_enhanced = dependency_opt_in and (
         requested_mode == "enhanced" or (requested_mode == "auto" and status.complete)
     )
@@ -148,7 +166,7 @@ def run_checks(
                 severity="ERROR" if requested_mode == "enhanced" else "WARNING",
                 code="TOOL001",
                 message=(
-                    "enhanced checks require missing dependencies in "
+                    "missing or incompatible enhanced dependencies in "
                     f"{policy.dependency_group or 'the configured AI group'}: "
                     + ", ".join(status.missing)
                 ),

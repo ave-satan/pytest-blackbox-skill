@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 from collections import Counter
+from itertools import product
 from pathlib import Path
 from shutil import copy2, copytree
 from tempfile import TemporaryDirectory
@@ -77,6 +79,54 @@ def evaluate_target(projects: Path, scratch: Path, mode: str) -> None:
             assert ("committed" in lifecycle.message) == (
                 expected == "external" and access == "direct"
             ), lifecycle
+
+    for target, access, concurrency in product(
+        ("in-process", "external"), ("direct", "public"), (False, True)
+    ):
+        for layout, classes, compose, services, infra, generators, group in product(
+            ("standard", "preserve"),
+            (False, True),
+            ("enabled", "disabled"),
+            ("intercept", "testcontainers", "mixed"),
+            ("existing-services", "embedded", "testcontainers"),
+            ("faker", "mimesis"),
+            (None, "dev-ai"),
+        ):
+            settings = {
+                "target": target,
+                "state_access": access,
+                "test_concurrency": concurrency,
+                "layout": layout,
+                "prefer_test_classes": classes,
+                "compose_lifecycle": compose,
+                "external_services": services,
+                "infrastructure": infra,
+                "generators_backend": generators,
+                "dependency_group": group,
+            }
+            source = "[tool.pytest-blackbox]\nconfig_version = 1\n" + "".join(
+                f"{key} = {json.dumps(value)}\n"
+                for key, value in settings.items()
+                if value is not None
+            )
+            (root / "pyproject.toml").write_text(source, encoding="utf-8")
+            policy, errors = load_policy(root)
+            assert not errors, (settings, errors)
+            assert {key: getattr(policy, key) for key in settings} == settings, policy
+
+        # Run the engine once per target/access/concurrency triple.
+        source = config.replace(
+            "config_version = 1",
+            f'config_version = 1\ntarget = "{target}"\nstate_access = "{access}"',
+        ).replace(
+            "test_concurrency = false", f"test_concurrency = {json.dumps(concurrency)}"
+        )
+        (root / "pyproject.toml").write_text(source, encoding="utf-8")
+        report = run_checks(root, requested_mode=mode, include_semantic=True)
+        assert report.mode == mode and not report.diagnostics, report.diagnostics
+        assert sum(d.code == "SEM007" for d in report.semantic) == int(concurrency), (
+            source
+        )
 
 
 def evaluate_layout(projects: Path, scratch: Path, mode: str) -> None:

@@ -47,7 +47,7 @@ strategy, live in the project's `pyproject.toml`, not a separate plugin config.
 | `write` | Add test-only black-box contract coverage without changing production. |
 | `repair` | Repair failing/nondeterministic tests or authorized green structural conformance issues. |
 | `review` | Perform a focused, read-only review of tests or a test diff. |
-| `upgrade` | Apply release-specific project migrations from the changelog. |
+| `upgrade` | Preview release changes; apply matching project migrations only on request. |
 | `audit` | Audit a whole suite or full component; use the explicit command for bounded fixes or request read-only assessment. |
 
 All workflows support model-driven automatic invocation. They can also be
@@ -161,7 +161,9 @@ claude --plugin-dir ./
 ## Project onboarding
 
 On first use, Pytest Blackbox looks for `[tool.pytest-blackbox]` in the nearest
-applicable `pyproject.toml`. If it is absent, the `discover` workflow:
+applicable `pyproject.toml`. Without it, lint can report defaults; read-only
+assessment confirms only material temporary choices and never installs or writes project files.
+For confirmed onboarding, the `discover` workflow:
 
 1. Scans project structure without importing or starting the application.
 2. Proposes material project-wide choices with confidence and evidence.
@@ -182,7 +184,7 @@ external_services = "intercept"
 generators_backend = "faker"
 ```
 
-Onboarding also asks whether the plugin may install its enhanced analysis
+Persistent onboarding also asks whether the plugin may install its enhanced analysis
 toolchain and later concrete missing Python dependencies into a dedicated
 project group. This opt-in capability is omitted when declined; when enabled,
 the default is:
@@ -202,7 +204,11 @@ schema, adaptive choices, and non-public coverage registry.
 
 ## Bundled tooling
 
-The plugin includes bundled fallback commands and an opt-in enhanced mode:
+The plugin scripts require Python 3.11+ with support for the scanned syntax.
+Fallback uses only the standard library. A project can keep Python 3.10 for
+its application and pytest: use a separate compatible interpreter for the
+commands below. Enhanced mode requires opt-in and a compatible project-managed
+environment with the confirmed toolchain.
 
 ```bash
 python scripts/discover_project.py /path/to/project
@@ -224,6 +230,8 @@ python scripts/audit_suite.py /path/to/project \
 - Repeatable `--scope` paths keep lint/audit output and semantic reconciliation
   inside selected test components while still indexing the complete suite for
   cross-file evidence. Omit scope for a whole-suite audit.
+- Without a persisted policy, pass a confirmed temporary TOML section via
+  `--temporary-policy PATH` to lint/audit. This cannot enable dependency management.
 
 All three commands support `--mode auto|fallback|enhanced`. Auto mode stays on
 the bundled fallback until `dependency_group` is confirmed and the
@@ -236,12 +244,8 @@ inline Ruff suppressions. The project's ordinary Ruff lint remains separate;
 enabling enhanced analysis must not remove fallback policy protection.
 
 Discovery fails closed and withholds its policy proposal when the active Python
-interpreter cannot parse every scanned Python file. Run it through the project's
-compatible managed interpreter.
-
-The helpers require Python 3.10 or newer. On Python 3.11+ fallback uses only the
-standard library; Python 3.10 requires the `tomli` compatibility dependency,
-which is included conditionally in the confirmed enhanced baseline.
+interpreter cannot parse every scanned Python file. Rerun with a compatible
+interpreter for the selected mode.
 
 ## Repository structure
 

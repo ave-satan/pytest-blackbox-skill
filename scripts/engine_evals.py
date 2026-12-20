@@ -16,6 +16,69 @@ from pytest_blackbox_tools.output import render_concise, render_json
 from pytest_blackbox_tools.runner import run_checks
 
 
+def evaluate_temporary_policy(scratch: Path, config: str) -> None:
+    root = scratch / "unconfigured"
+    tests = root / "tests"
+    tests.mkdir(parents=True)
+    (tests / "support.py").write_text("VALUE = 1\n", encoding="utf-8")
+    owner = root / "pyproject.toml"
+    policy = scratch / "temporary.toml"
+    valid = config + 'target = "external"\nstate_access = "public"\n'
+    valid = valid.replace("test_concurrency = false", "test_concurrency = true")
+
+    def snapshot() -> dict[Path, bytes | None]:
+        return {
+            path: path.read_bytes() if path.is_file() else None
+            for path in (*root.rglob("*"), policy)
+        }
+
+    for command in ("lint", "audit"):
+        for persisted, temporary, scope, error in (
+            ("[project]\nname = 'example'\n", valid, "tests", None),
+            ("", valid, "tests/missing", "SCOPE001"),
+            ("", valid + 'dependency_group = "dev-ai"\n', "tests", "CFG001"),
+            ("", valid.replace('"public"', '"mixed"'), "tests", "CFG001"),
+            ("", "[invalid", "tests", "CFG001"),
+            ("", "config_version = 1", "tests", "CFG001"),
+            (config, valid, "tests", "CFG001"),
+            ("[tool.pytest-blackbox]\n", valid, "tests", "CFG001"),
+        ):
+            owner.write_text(persisted, encoding="utf-8")
+            policy.write_text(temporary, encoding="utf-8")
+            before = snapshot()
+            run = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(Path(__file__).with_name(f"{command}_suite.py")),
+                    str(root),
+                    "--temporary-policy",
+                    str(policy),
+                    "--scope",
+                    scope,
+                    "--output-format",
+                    "json",
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=30,
+            )
+            assert snapshot() == before, (
+                command,
+                "unexpected project or policy change",
+            )
+            assert run.returncode == int(error is not None), (run.stdout, run.stderr)
+            report = json.loads(run.stdout)
+            assert [(d["code"], d["severity"]) for d in report["diagnostics"]] == (
+                [(error, "ERROR")] if error else []
+            ), report
+            if not error:
+                assert report["mode"] == "fallback", report
+                codes = {d["code"] for d in report["semantic"]}
+                assert ("SEM007" in codes) == (command == "audit"), report
+
+
 def evaluate_engine(
     projects: Path, scratch: Path, mode: str, config: str, case: str | None = None
 ) -> None:
@@ -42,6 +105,9 @@ def evaluate_engine(
         )
 
     if case is None:
+        evaluate_temporary_policy(
+            scratch, (fixture / "pyproject.toml").read_text(encoding="utf-8")
+        )
         root = project("ambiguous-parametrization")
         (root / "tests" / "test_rows.py").write_text(
             """import pytest
@@ -249,6 +315,18 @@ def setup():
 
     if mode == "enhanced" and case in (None, "ruff-isolation"):
         root = project("ruff-isolation")
+        # Exercise installed distribution metadata, not the project's declarations.
+        metadata = scratch / "ruff-0.17.0.dist-info"
+        metadata.mkdir()
+        (metadata / "METADATA").write_text(
+            "Metadata-Version: 2.1\nName: ruff\nVersion: 0.17.0\n", encoding="utf-8"
+        )
+        with patch.object(sys, "path", [str(scratch), *sys.path]):
+            incompatible = check(root, "enhanced")
+            assert incompatible.mode == "fallback", incompatible
+            assert [(d.code, d.severity) for d in incompatible.diagnostics] == [
+                ("TOOL001", "ERROR")
+            ], incompatible.diagnostics
         copy2(fixture / "ruff.py", root / "ruff.py")
         copy2(fixture / "sleep.py", root / "tests" / "support.py")
         with patch.dict(
@@ -409,6 +487,26 @@ def setup():
         )
 
     if case in (None, "semantic"):
+        root = project("websocket/messaging")
+        for directory in ("ordinary", "messaging", "websocket"):
+            scope = Path("tests") / directory
+            (root / scope).mkdir()
+            (root / scope / "support.py").write_text(
+                "async def read(queue):\n"
+                "    await queue.wait_for()\n"
+                "    await queue.get(fail=False)\n",
+                encoding="utf-8",
+            )
+            result = check(root, scopes=(scope,), semantic=True)
+            assert [(d.line, d.code) for d in result.diagnostics] == (
+                [(2, "WAIT002"), (3, "WAIT003")] if directory == "messaging" else []
+            ), (scope, result.diagnostics)
+            assert {d.code for d in result.semantic} & {"SEM005", "SEM009"} == {
+                "ordinary": set(),
+                "messaging": {"SEM009"},
+                "websocket": {"SEM005"},
+            }[directory], (scope, result.semantic)
+
         root = project("semantic")
         support = (
             projects / "layout-checks" / "tests" / "test_functional" / "helpers.py"
@@ -421,6 +519,19 @@ def setup():
         nested = root / "tests" / "a" / "test_workers" / "test_workers"
         nested.mkdir()
         copy2(support, nested / "support.py")
+        for selected, expected in (
+            (root / "tests" / "a", {"SEM003", "SEM004", "SEM008", "SEM009"}),
+            (nested, {"SEM004", "SEM008", "SEM009"}),
+            (nested / "support.py", {"SEM004"}),
+        ):
+            result = check(root, scopes=(selected.relative_to(root),), semantic=True)
+            actual = {d.code for d in result.semantic} & {
+                "SEM003",
+                "SEM004",
+                "SEM008",
+                "SEM009",
+            }
+            assert actual == expected, (selected, actual, expected)
         for surface, expected in (
             ("test_workers", {"SEM004", "SEM008", "SEM009"}),
             ("test_consumers", {"SEM004", "SEM008", "SEM009"}),
@@ -450,3 +561,25 @@ def setup():
             count == 1
             for count in Counter(item.code for item in complete.semantic).values()
         ), complete.semantic
+
+    if case is None:
+        root = project("private-owner")
+        (root / "tests" / "support.py").write_text(
+            """class Client:
+    @staticmethod
+    def _value():
+        return 42
+
+    def read(self):
+        return Client._value()
+
+class Consumer:
+    def read(self):
+        return Client._value()
+""",
+            encoding="utf-8",
+        )
+        result = check(root)
+        assert [(d.line, d.code) for d in result.diagnostics] == [(11, "ENC001")], (
+            result.diagnostics
+        )

@@ -42,8 +42,10 @@ def discover(root: Path, requested_mode: str) -> tuple[dict[str, Any], int]:
             "root_error": "project root does not exist or is not a directory",
         }, 2
     result = fallback_discover.discover(root)
-    status = toolchain_status()
     dependency_opt_in = _dependency_opt_in(result)
+    status = toolchain_status(
+        check_versions=dependency_opt_in and requested_mode != "fallback"
+    )
     use_enhanced = dependency_opt_in and (
         requested_mode == "enhanced" or (requested_mode == "auto" and status.complete)
     )
@@ -60,8 +62,9 @@ def discover(root: Path, requested_mode: str) -> tuple[dict[str, Any], int]:
         )
         exit_code = max(exit_code, 2)
     elif dependency_opt_in and not status.complete:
-        result["enhanced_error"] = "missing enhanced dependencies: " + ", ".join(
-            status.missing
+        result["enhanced_error"] = (
+            "missing or incompatible enhanced dependencies: "
+            + ", ".join(status.missing)
         )
         use_enhanced = False
         if requested_mode == "enhanced":

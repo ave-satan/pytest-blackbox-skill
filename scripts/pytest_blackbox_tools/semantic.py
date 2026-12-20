@@ -21,7 +21,8 @@ def _scoped_python_files(tests_dir: Path, scopes: tuple[Path, ...]) -> list[Path
 
 def _has_websocket_surface(tests_dir: Path, scopes: tuple[Path, ...]) -> bool:
     for path in _scoped_python_files(tests_dir, scopes):
-        if any("websocket" in part.lower() for part in path.parts):
+        parts = path.relative_to(tests_dir).parts
+        if any("websocket" in part.lower() for part in parts):
             return True
     return False
 
@@ -34,23 +35,11 @@ def _has_validation_surface(tests_dir: Path, scopes: tuple[Path, ...]) -> bool:
 
 
 def _named_surfaces(tests_dir: Path, *tokens: str) -> tuple[Path, ...]:
-    candidates = sorted(
-        (
-            path
-            for path in tests_dir.rglob("*")
-            if path.is_dir() and any(token in path.name.lower() for token in tokens)
-        ),
-        key=lambda path: (len(path.relative_to(tests_dir).parts), str(path)),
+    return tuple(
+        path
+        for path in tests_dir.rglob("*")
+        if path.is_dir() and any(token in path.name.lower() for token in tokens)
     )
-    owners: list[tuple[Path, set[str]]] = []
-    for path in candidates:
-        matched = {token for token in tokens if token in path.name.lower()}
-        covered = set().union(
-            *(names for owner, names in owners if owner in path.parents)
-        )
-        if matched - covered:
-            owners.append((path, matched))
-    return tuple(path for path, _ in owners)
 
 
 def _intersects_scopes(path: Path, scopes: tuple[Path, ...]) -> bool:
@@ -66,11 +55,11 @@ def _semantic_path(root: Path, tests_dir: Path, scopes: tuple[Path, ...]) -> str
     return str(tests_dir.relative_to(root))
 
 
-def _scope_has_token(scopes: tuple[Path, ...], *tokens: str) -> bool:
+def _scope_has_token(tests_dir: Path, scopes: tuple[Path, ...], *tokens: str) -> bool:
     return any(
         any(token in part.lower() for token in tokens)
         for scope in scopes
-        for part in scope.parts
+        for part in scope.relative_to(tests_dir).parts
     )
 
 
@@ -115,7 +104,10 @@ def semantic_findings(
             severity="MANUAL",
             code="SEM001",
             message=(
-                f"reconcile a transient contract-evidence matrix for the {scope_label}: "
+                "For a narrow fix, trace only affected promises and nodes; "
+                "apply relevant reminders without a full census or reporting "
+                "irrelevant checks. For a completeness audit, reconcile a "
+                f"transient contract-evidence matrix for the {scope_label}: "
                 f"operation census from {inventory}, applicable policy "
                 "depth and conflicts with accepted project exclusions, primary "
                 "node/categories, and every application-owned observable "
@@ -141,13 +133,14 @@ def semantic_findings(
             severity="MANUAL",
             code="SEM006",
             message=(
-                f"map authoritative requirements forward for the {scope_label}: every "
+                f"for completeness, map requirements forward for the {scope_label}: every "
                 "in-scope operation, distinct public scenario/outcome, boundary, and "
                 "direct artifact has a distinguishing collected node; required domain "
                 "outcomes and rejections form the requirements-derived business-case "
                 "foundation in test_business_logic.py or its coherent preserved/"
                 "dedicated category, not access/validation/technical-error-only "
                 "coverage; protocol-only operations do not invent business categories. "
+                "Count required rows including missing ones, not test nodes. "
                 "Reconcile the initial catalog and later authoritative additions "
                 "without inferring test-first chronology from the final tree; registrations "
                 "prove operation existence only, source branches reveal candidates "
@@ -165,10 +158,13 @@ def semantic_findings(
             severity="MANUAL",
             code="SEM013",
             message=(
-                f"reconcile every existing behavior test in the {scope_label} back to a "
-                "precise authoritative requirement; report counts for covered, partial, "
-                "missing, ambiguous, and unsourced, and do not claim completeness while "
-                "the last four are nonzero; treat removed/disabled behavior, obsolete "
+                "for completeness, reconcile every existing behavior test in the "
+                f"{scope_label} back to a "
+                "precise authoritative requirement; count covered, partial, missing "
+                "and ambiguous rows separately from unsourced nodes and execution "
+                "results. Verify explicit approval and target-specific reproduction "
+                "for narrow strict xfails; remove on fix. Unresolved rows block "
+                "completeness. Treat removed/disabled behavior, obsolete "
                 "compatibility, documentation-only routes, accidental aliases, and other "
                 "source-only expectations as contract drift rather than preserved truth; "
                 "an accepted risk permits an adverse result but does not require it"
@@ -193,7 +189,9 @@ def semantic_findings(
                 "scoped to the wrong actor; isolate decisive guards from masking filters, "
                 "exercise each accepted action and contractual calendar boundaries, "
                 "authority-source failures and read-before-act facts available only in "
-                "the dependency, without manufacturing a Cartesian product"
+                "the dependency. Expose hidden setup prerequisites and distinguish "
+                "competing interpretations (UTF-8 bytes vs characters, ID vs name) "
+                "without manufacturing a Cartesian product"
             ),
         )
     )
@@ -207,9 +205,12 @@ def semantic_findings(
                 f"prove every covered row in the {scope_label} distinguishes all "
                 "independently breakable promises: natural public response/settlement, "
                 "exact created or changed artifacts, and every explicitly absent or "
-                "preserved effect; for pagination inspect the complete relevant "
+                "preserved effect; for atomic bulk operations verify the complete "
+                "result without inventing pagination; for paginated contracts "
+                "inspect the complete relevant "
                 "collection across a small supported page boundary, not a count "
-                "and last item; keep natural observations separate and never "
+                "and last item; challenge promised ordering and ties across pages; "
+                "keep natural observations separate and never "
                 "substitute internal-call assertions or a manufactured aggregate; map "
                 "each task kind to separate producer/executor cases, including queued "
                 "updates; compare complete interaction targets/context as well as labels; "
@@ -335,7 +336,8 @@ def semantic_findings(
                 "fixtures and called factories/context managers: one pytest-managed "
                 f"session loop for pytest-asyncio, {lifecycle}; "
                 f"state_access={policy.state_access}: {access}; "
-                "check repeated bootstrap cost. A session "
+                "check repeated bootstrap cost, exclusive leases, reset and cleanup "
+                "under reuse or parallel setup; compare same-seed node outcomes. A session "
                 "factory must not hide per-test bootstrap. Inspect all clock sources: "
                 "injected/accelerated clocks cannot replace real timestamp/TTL evidence "
                 "or run against unrelated database time; explicit public business dates "
@@ -390,21 +392,18 @@ def semantic_findings(
                 severity="MANUAL",
                 code="SEM004",
                 message=(
-                    "reconcile every registered handler contract independently from "
+                    "reconcile in-scope handler contracts independently from "
                     "shared worker runtime: cover distinct observable no-op/stale/preservation/"
                     "rejection outcomes without manufacturing corrupt states"
                 ),
             )
         )
-    runtime_selected = (
-        full_scope
-        or any(scope == surface for scope in scopes for surface in workers)
-        or _scope_has_token(
-            scopes,
-            "runtime",
-            "settlement",
-            "dispatch",
-        )
+    whole_worker_selected = any(
+        full_scope or any(surface.is_relative_to(scope) for scope in scopes)
+        for surface in workers
+    )
+    runtime_selected = whole_worker_selected or _scope_has_token(
+        tests_dir, scopes, "runtime", "settlement", "dispatch"
     )
     if worker_selected and runtime_selected:
         findings.append(
@@ -423,10 +422,8 @@ def semantic_findings(
                 ),
             )
         )
-    topology_selected = (
-        (full_scope and bool(workers))
-        or any(scope == surface for scope in scopes for surface in workers)
-        or _scope_has_token(scopes, "broker", "messaging", "topology", "environment")
+    topology_selected = whole_worker_selected or _scope_has_token(
+        tests_dir, scopes, "broker", "messaging", "topology", "environment"
     )
     if topology_selected:
         findings.append(

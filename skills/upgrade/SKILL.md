@@ -5,10 +5,12 @@ description: Apply release-specific Pytest Blackbox migrations to an existing co
 
 # Upgrade an Existing Pytest Blackbox Project
 
-Read the repository-root [changelog](../../CHANGELOG.md) and the project's
-nearest `[tool.pytest-blackbox]` configuration. Determine the relevant release
+Questions about changes, impact or recommended actions are read-only previews.
+Apply migrations only on an explicit request to migrate or align the project.
+Read the [changelog](../../CHANGELOG.md) headings and relevant release sections;
+inspect the nearest `[tool.pytest-blackbox]` for project-specific requests. Determine the relevant release
 interval from the user's stated previous version or reliable host metadata. If
-the previous version is unknown, evaluate the changelog's idempotent conditions
+the previous version is unknown for a migration, evaluate the changelog's idempotent conditions
 against the project and ask only when that uncertainty changes an action.
 
 By default, use only actions in released version sections inside that interval.

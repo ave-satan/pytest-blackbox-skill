@@ -18,16 +18,16 @@ Fixtures own pytest scope, ordering, orchestration, and guaranteed `yield`/`fina
 
 - `tests/fixtures/`: suite-wide fixtures and construction of public repositories, messaging adapters, and external Services;
 - `tests/environment/`: resource provisioning, migrations, bootstrap, inspection, and removal;
-- `tests/repositories/`: case-level CRUD and artifact inspection for addressable stored state;
+- `tests/repositories/`: direct-access case CRUD and artifact inspection only;
 - `tests/messaging/`: domain Publishers/Collectors plus private generic broker mechanics and DeliverySources when required by a public worker boundary;
 - `tests/services/`: outbound external-network response adapters;
 - `tests/cmp/`: equality matchers;
 - `tests/generators/` by default: project-owned generated-data facade; Faker is the default replaceable backend;
 - neighboring `payload.py`: component-local payload/data builders.
 
-These are the predefined roles/names for a new suite. Adapt to a coherent mature support layout instead of renaming it automatically; filenames/package aliases are not individual configuration choices, and a broad move requires explicit authorization. Do not create a generic `tests/support/`. Do not place fixtures or tests in the environment-provisioning module, and do not let repositories/Services/messaging adapters provision session resources.
+Use these roles for new suites, not one module per class. Preserve coherent mature layouts; no configurable aliases, generic `tests/support/` or unauthorized broad moves. Keep fixtures/tests out of provisioning modules; adapters never provision session resources.
 
-Organize ordinary implementation by these responsibilities, not one module per class. A fixture-free client, runner, or protocol helper does not belong in `tests/fixtures/` merely because a fixture constructs it; keep it with the owning client, environment, repository, messaging, or Service code. Small private helpers and typed preparation contexts may stay beside their owning fixture composition in an ordinary fixture module when they serve only that composition. This does not permit ordinary definitions in `conftest.py` or require moving every fixture helper into a new package.
+Keep fixture-free clients, runners and protocol helpers with their implementation owner. Only small private helpers and typed contexts specific to one composition may stay beside fixtures, never in `conftest.py`.
 
 Allowed import direction is:
 
@@ -43,31 +43,19 @@ optional organizational group
 terminal operation/component
 ```
 
-Narrower code may import broader code. Broader layers never import `tests/test_*/`; groups never import narrower components; siblings never import each other's private implementation. This dependency rule includes values as well as imports: shared clients, fixtures, and helpers never hardcode a child's route path, message discriminator, routing key, topology name, signing/canonicalization rule, wire payload shape, or expected literal. Promote only the smallest genuinely shared mechanism to the correct root layer; keep component-owned defaults in the narrow adapter. For example, a shared signer may accept explicit bytes/key/algorithm, while a callback adapter owns its URL, JSON encoding, signed fields, and HMAC contract. Verify both imports and values passed at composition sites; a generic class name alone does not establish a generic mechanism.
+Imports, fixture dependencies and contract values flow toward broader layers only. Never import narrower components or sibling private implementations. Keep child fixtures in their narrowest owning conftest; they may consume broader private dependencies. Check actual composition arguments: shared mechanisms never hardcode a child's route, discriminator, topology, signing rule, payload or expected literals. For example, a shared signer accepts bytes/key/algorithm; the callback adapter supplies encoding and signed fields.
 
-Apply the same direction to fixture composition. A broad surface `conftest.py` may expose generic mechanisms owned by that surface, but it never imports a functional adapter from a narrower `test_*` component merely to construct a child-specific fixture. Move that fixture to the narrowest common owning `conftest.py`. A child may depend on a broader private application/transport/context fixture; the reverse dependency is forbidden.
-
-This diagram governs test-layer ownership; it does not authorize arbitrary imports from production. Root support may import supported public construction/lifecycle entrypoints such as `create_app(...)`, `create_admin_worker(...)`, a public messaging-bootstrap seam, or their application-specific equivalents, plus their public interfaces and configuration/composition types. Public production types are allowed only as required arguments/results of those boundaries or as annotations around actual values; they never construct expected values or encode/decode the test oracle. Repository modules may additionally import mapped `Table`/`__table__` metadata solely for SQLAlchemy Core state operations. No test support imports internal handlers, registries, runtime classes, application-state attributes, serializers/deserializers, message/envelope models, routing or task constants, production Publishers/Consumers, or internal topology helpers. The storage exception never permits ORM instances or behavior. Third-party protocol/client types remain allowed.
+Root support may import supported public production construction/lifecycle entrypoints, interfaces and composition/configuration types. Use public types only for required arguments/results and actual annotations, never oracle construction or codecs. Direct-access repositories may also import mapped table metadata solely for SQLAlchemy Core, never ORM behavior. No internal handlers, registries, runtimes, application state, production codecs, message models, routing/task constants, Publishers/Consumers or internal topology helpers. Third-party protocol/client types remain allowed.
 
 ## Public support API naming
 
-Treat every public test-support class, fixture, and method as part of the test author's API. A domain-facing component is named by its role and by the domain action, target, state, or outcome that a test supplies or observes. The name must truthfully describe the returned or mutated artifact and its cardinality. Do not name domain-facing support after a table, storage/backend, protocol mechanism, persisted discriminator, calling test, or an optimization used to prepare the state unless that term is itself the stable domain contract.
+Name domain classes, fixtures and methods by role, actual action, target, state or outcome and truthful cardinality. Keep nouns consistent across layers. Owner arguments do not name returned entities. Hide algorithms, callers, optimizations, protocols, tables and discriminators unless themselves stable domain terms.
 
-Use the natural verb of each role:
+Use the shortest unambiguous role verb: repositories create/read/count/update/delete, Publishers publish, Collectors collect, Services prepare dependency outcomes, Clients invoke, workers/runners process, builders construct payloads and generators produce values.
 
-- repositories create, get, count, update, delete, or observe stored domain state;
-- Publishers publish domain commands/events and Collectors collect domain artifacts;
-- external Services prepare domain dependency outcomes;
-- Clients invoke domain operations, while workers/job runners process or run their public boundary;
-- builders build a specific in-memory contract value and generators produce a specific domain value.
-
-One domain concept keeps the same noun across connected layers while the role supplies the verb. The owning class/fixture already supplies its role and default domain noun, so start with its shortest canonical operation: `SessionRepository.create`, `GiftPublisher.publish`, or `DeletionWorker.run_once`, not `create_session`, `publish_gift`, or `run_deletion_worker`. Add the smallest qualifier only for a distinct sibling target/state/outcome, such as `create_avatar`, `publish_deleted`, `respond_not_found`, or `run_cleanup`. Prefer these domain names over `create_catalog`, `publish_to_queue`, `add_mock_response`, `call_post_endpoint`, `invoke_handler`, or `create_with_last_asset`. An argument naming an owner/context does not make that owner the created result: a method returning a media record is not named `create_character` merely because it accepts a character.
-
-A concise canonical method such as `create`, `get_one`, `get_many`, `count`, `update`, `delete`, `publish`, `collect_one`, or `run_once` is the default when the owning domain component exposes one unambiguous contract and the role/result/cardinality remain clear. When one component exposes several operations, add the smallest domain qualifier that distinguishes them, for example `publish_delete` and `publish_reindex`. Do not repeat the class/fixture noun mechanically when its scope already makes the target unambiguous, such as `CharacterRepository.create_available()`. Keep transport/storage algorithms and performance-specific branches private behind this domain API.
-
-Outcome controls identify the exact dependency operation they affect when the owner has siblings. A Service method that fails only channel inventory must not imply that it fails membership lookup too: use a truthful qualifier such as `fail_next_channel_inventory`, rather than an ambiguous `fail_next_memberships`. A short outcome name remains sufficient when the owning Service has only one unambiguous operation; neither `fail_next_*` nor any particular noun is universally forbidden.
-
-An intentionally generic structural/protocol primitive does not invent a domain noun. Name it precisely at its own abstraction level—such as `AnyStr`, `OrderedList`, or `WebSocketTransport`—and keep it generic only while it contains no child contract or domain defaults. This exception does not permit a domain-facing Repository, Publisher, Collector, Service, Client, runner, builder, generator, or fixture to leak backend mechanics through its public name.
+- Use `SessionRepository.create`, `GiftPublisher.publish`, `DeletionWorker.run_once`; avoid repeating owner nouns.
+- Qualify distinct siblings minimally (`create_avatar`, `publish_delete`, `publish_reindex`). Identify exactly which Service operation fails: `fail_next_channel_inventory` must not imply a failed membership lookup. A short outcome suffices for one operation.
+- Truly generic primitives like `AnyStr` or `WebSocketTransport` need no domain noun, but cannot carry child contracts or defaults.
 
 ## Conftest and fixture visibility
 
@@ -84,9 +72,9 @@ pytest_plugins = (
 )
 ```
 
-Local `conftest.py` owns fixtures at the narrowest directory covering their consumers: functional-group fixtures at group level, area fixtures at area level, terminal-only fixtures beside that component. Every `conftest.py` is pytest-only; move helpers, constants, builders, classes, context managers, providers, and raw SDK topology/runtime construction to ordinary modules. A fixture may enter one focused context manager/factory and expose its typed projection, but `conftest.py` must not become the implementation owner for broker channels, exchanges, queues, worker runtimes, codecs, or cleanup algorithms.
+Place local fixtures in the narrowest common directory's `conftest.py`. All conftests are pytest-only: no helpers, constants, classes, builders, providers or runtime/SDK implementations. Fixtures can enter focused factories/context managers and expose typed projections.
 
-For a broker-backed suite, `tests/fixtures/messaging.py` exposes one private session-scoped autouse bootstrap fixture implemented by ordinary code under `tests/environment/`. It runs before broker-dependent application/worker/client fixtures and may return a private typed environment handle. Tests never request it. The fixture calls the real supported production composition/bootstrap boundary and lets every unexpected error fail fixture setup unchanged; the environment module owns broker administration and cleanup, not a duplicate topology model or inspector.
+For broker suites, `tests/fixtures/messaging.py` owns the [private session autouse bootstrap](infrastructure.md#broker-topology-bootstrap) required by broker-dependent fixtures. Keep administration, real production bootstrap invocation and cleanup under `tests/environment/`. Propagate setup failures unchanged.
 
 Fixture names form a public test API:
 
@@ -94,11 +82,9 @@ Fixture names form a public test API:
 - `_`-prefixed when consumed only by fixtures, bootstrap, teardown, ordering, or autouse behavior;
 - test functions never request underscore-prefixed fixtures; an underscore-prefixed fixture dependency is private to the fixture/bootstrap graph.
 
-Name a public fixture after the capability it actually returns. A functional `ChatWebSocketClient` is exposed as `chat_websocket_client`, not the deceptively generic `websocket_client`; reserve a generic fixture name for a genuinely generic transport/mechanism. Authorization or another stable baseline may be expressed by a concise qualifier such as `authorized_chat_websocket_client`.
+Name the actual returned capability: `chat_websocket_client` for a functional client, `authorized_chat_websocket_client` for its baseline variant, generic names only for generic mechanisms. A callable/context-manager factory is `monitored_app_factory`, not `monitored_app`.
 
-Check the yielded/returned value, not just the annotation or fixture name. A fixture returning a callable/context-manager factory is named as a factory, for example `monitored_app_factory`; `monitored_app` describes an already composed application. Keep that distinction without creating pass-through aliases.
-
-A public capability fixture—client, transport, connection, worker, runner, publisher, collector, scheduler, or prepared job—composes stable machinery plus the baseline identity/context required to use it, but never mutates a repository directly. Put baseline actor/session/resource creation in one private cohesive typed context and inject its known values into the public fixture. Arrange a case-specific state such as revoked, expired, deleted, pending, blocked, or otherwise exceptional visibly in the test through a semantic method on the owning repository and a stable identifier already returned by that context:
+Public capabilities (including clients, runners and prepared jobs) compose machinery and baseline identity without direct repository mutations. Prepare actors, credentials and sessions once in a private typed context. Show exceptional transitions explicitly in arrange, not a client variant. Example with direct access and a status-only denial:
 
 ```python
 async def test_revoked(
@@ -110,26 +96,18 @@ async def test_revoked(
 
     actual_handshake = await authorized_chat_websocket_client.handshake()
 
-    assert actual_handshake == DeniedHandshake(...)
+    assert actual_handshake.status_code == 403
 ```
 
-A private cohesive context may create baseline actors, credentials, and sessions once for the case and project those known values into multiple fixtures. That is baseline preparation, not permission to hide a scenario transition in a named client fixture. When an intentionally grouped expensive case uses a class arrange/invocation fixture, the special transition remains explicit in that fixture's arrange phase rather than becoming a client variant.
+Expose narrow projections, not bags of runtime, storage and Service fields. Inspect reachable behavior, not labels. Only the [TestClass exception](contracts.md#testclass-exception) permits a case-specific function fixture to show arrange transitions and invoke once per method; all assertions stay in methods.
 
-The shared baseline preparation context stays private to composition; tests request narrow purposeful capabilities or entity projections. Do not expose a public aggregate object merely to make tests navigate unrelated runtime, HTTP, clock, Service, and storage fields. Inspect its actual methods and fields: a cohesive domain client may coordinate private dependencies, but renaming a support bag to `Bot` or making its fields typed does not give it a domain boundary. A TestClass arrange/invocation result context remains allowed for its complete case under [contracts.md](contracts.md#test-shape-and-assertions); it is not a shared capability bag.
-
-Do not forward a private fixture through a test-local helper. Expose one purposeful public repository/client/Service/Publisher/Collector fixture instead.
-
-Every fixture must own lifecycle, ordering, configuration, prepared state, or a purposeful typed projection from a cohesive context. Do not create pass-through aliases that merely return/yield another fixture under a new name; request the owning public fixture directly or expose a meaningful projection such as `authorized_user` from `_authorized_context`.
-
-Do not use `del` to consume an ordering dependency, silence lint, release resources, or claim cleanup. An unused underscore-prefixed fixture argument already declares ordering. Perform real cleanup with rollback, close/aclose, cancellation plus awaiting, queue/object/key deletion, or the resource's lifecycle API.
+Fixtures must own lifecycle, ordering, configuration, prepared state or meaningful projections. No aliases or local helpers forwarding private fixtures. Declare ordering with unused private dependencies, not `del`. Clean up via rollback, closure, cancellation plus awaiting, deletion or lifecycle APIs.
 
 ## Configuration
 
-Application settings overrides below apply to in-process targets. For
-external characterization record the deployed profile and use only supported
-public inputs; an unavailable profile is a limitation, not a client override.
+For external characterization record the deployed profile and use supported public inputs. Report missing profiles; no client override.
 
-Keep the base configuration recursively immutable and session-scoped. Derive a function-scoped copy per case, pass behavior-affecting overrides explicitly through parametrization, and make the application consume the derived object before startup. If the settings library permits mutable nested models/collections, use a verified deep copy or rebuild from immutable source data; a shallow `model_copy` plus an agreement not to mutate is insufficient isolation.
+In process derive function settings from recursively immutable session configuration. Deep-copy or rebuild nested mutable structures and verify isolation. Parametrize behavior overrides explicitly. Example for a status-only contract:
 
 ```python
 @pytest.fixture(scope="session")
@@ -146,16 +124,8 @@ def settings(_base_settings, request) -> Settings:
 @pytest.mark.parametrize(
     ("settings", "expected_status"),
     [
-        pytest.param(
-            {"feature_enabled": True},
-            200,
-            id="enabled",
-        ),
-        pytest.param(
-            {"feature_enabled": False},
-            404,
-            id="disabled",
-        ),
+        pytest.param({"feature_enabled": True}, 200, id="enabled"),
+        pytest.param({"feature_enabled": False}, 404, id="disabled"),
     ],
     indirect=["settings"],
 )
@@ -165,9 +135,9 @@ async def test_applies_feature_setting(api_client, settings, expected_status):
     assert actual_response.status_code == expected_status
 ```
 
-The public `settings` argument makes the per-test composition selection explicit; the test does not inspect it to construct expected truth because `expected_status` is independently parameterized. The private application fixture depends on that same `settings` fixture and passes it to the supported application factory/wiring before lifespan begins. Never read production defaults/parsing back into an expected value, mutate `_base_settings`, or rely on a test changing ambient global configuration.
+Request public `settings` explicitly. The private application fixture passes that same copy into production wiring before startup. Parameterize expectations independently; never derive them from production defaults/parsing or mutate base or ambient configuration.
 
-Generated values are ordinary arrange-time function calls, never fixtures. A fixture that only returns `generators.login()`, a UUID, timestamp, payload, or other in-memory value adds no lifecycle/capability and hides variation; call the generator or payload builder in arrange instead.
+Call generators and payload builders in arrange; in-memory values alone never warrant fixtures.
 
 ## Application and API clients
 
@@ -179,21 +149,11 @@ Give application lifecycle, surface HTTP mechanics, and pytest composition one o
 - `tests/test_<surface>/client.py`: transport, client/wrapper types, base URL, headers/cookies/tokens, open/close functions; no pytest fixtures, DB setup, dependency overrides, or lifespan;
 - `tests/test_<surface>/conftest.py`: fixture declarations and dependency composition only.
 
-Use role-specific names when a protocol has multiple layers:
+Use `...Transport` for generic protocol mechanics accepting explicit child inputs, `...Connection` for accepted live sessions and `...Client` for domain operations. Compose in ordinary client modules, not conftest. Preserve equivalent mature separation with `layout = "preserve"`. Apply [performance double limits](contracts.md#performance-doubles) even in fixtures.
 
-- `...Transport` owns generic target-appropriate protocol/SDK mechanics and accepts component-owned paths, discriminators, or other current contract values explicitly;
-- `...Connection` represents one accepted live protocol session;
-- `...Client` exposes functional/domain operations for one owning component.
+Trace reachable methods, properties and projections. Domain clients/runners expose only permitted operations and artifact reads. Keep SDKs, messaging mechanics, runtime, routing, codecs and topology private, including dataclass fields. Never call another support object's private members. Add the smallest public capability or move coordinated work to its aggregate owner; don't shuttle raw storage references between APIs.
 
-Do not stack two unrelated `...Client` abstractions and then expose the narrower one under a generic fixture name. Keep the transport broad, the functional client narrow, and compose them in the owning ordinary client/factory module; `conftest.py` only binds their fixture dependencies.
-
-With `layout = "preserve"`, retain an equivalent coherent separation in the mature suite. Do not make filenames configurable or perform a broad move without explicit authorization. A performance double may be supplied by fixture composition only through the supported application seam and only under the contracts reference conditions.
-
-Public domain clients/runners expose only operations and natural artifact reads that tests are allowed to use. Constructor dependencies and fields for raw SDK clients, Publisher/DeliverySource/Collector mechanics, production workers/runtimes, exchanges/topics/queues, routing keys, codecs, and topology handles are private. A dataclass field is part of the fixture API: prefix such mechanisms with `_` or replace the dataclass with an explicit class so tests cannot bypass the domain method accidentally.
-
-Making fields private is not sufficient if public properties or forwarding methods still return those mechanisms. Trace the public fixture's reachable API through wrappers/projections and check the values tests can obtain, not just direct fixture arguments.
-
-A shared/public support object never calls a private member of another support object, such as `self._media._create_gallery_photos(...)`. The underscore marks an ownership boundary, not merely a visibility hint. If composition needs that capability, expose the smallest truthful public operation on the owning object or move the cohesive multi-object operation to the aggregate owner. Do not pass raw storage keys, index members, hashes, or internal references across public support APIs just to reconstruct the next operation.
+In-process HTTP surface example. The surface owns the HTTP client. For functional adapters keep operation-specific defaults at their narrowest owner. A synthetic base URL is transport configuration, not permission to open a socket.
 
 ```python
 # tests/fixtures/application.py
@@ -218,77 +178,42 @@ async def open_api_client(application):
         yield client
 
 
-@asynccontextmanager
-async def open_authorized_api_client(application, credentials):
-    transport = httpx.ASGITransport(app=application)
-    async with httpx.AsyncClient(
-        transport=transport,
-        base_url="http://testserver",
-        headers={"Authorization": f"Bearer {credentials.access_token}"},
-    ) as client:
-        yield client
-
-
 # tests/test_api_v1/conftest.py
 @pytest_asyncio.fixture(scope="function", loop_scope="session")
-async def api_client(_application, _database_transaction):
+async def api_client(_application):
     async with open_api_client(_application) as client:
-        yield client
-
-
-@pytest_asyncio.fixture(scope="function", loop_scope="session")
-async def authorized_api_client(
-    _application,
-    _database_transaction,
-    _authorization_credentials,
-):
-    async with open_authorized_api_client(
-        _application,
-        _authorization_credentials,
-    ) as client:
         yield client
 ```
 
-Use distinct unauthorized and authorized client instances. For in-process targets share the application and transaction. With direct state access prepare identity/session/token/cookie state through private fixtures and repositories without calling registration/login endpoints. Apply credentials through the application's real authorization mechanism; do not mock authorization or mutate `api_client` into the authorized client.
+Use distinct unauthorized and authorized instances sharing the in-process application and transaction. Apply real credentials in a separate authorized factory, never by mutating the anonymous client or mocking authorization. With direct access prepare identity/session/token/cookie privately through repositories, not registration/login.
 
-The `database_connection` argument above represents a production-owned composition hook; use the application's supported equivalent. In a SQLAlchemy project it accepts or binds the outer `Connection`/`AsyncConnection` matching the project's concurrency model, while production code internally creates and uses its normal ORM sessions on that connection. Test functions and test support then never import, request, construct, configure, or operate SQLAlchemy `Session`/`AsyncSession` objects or session factories; repositories use Core statement APIs. Another database stack uses its own supported low-level rollback binding and query API. If the application lacks any such boundary, report the blocker and request separate authorization to add/refactor a general production seam; never define a test-only ORM/provider solely for the suite.
+The example's `database_connection` represents a supported production hook binding the [ordinary outer rollback transaction](infrastructure.md#migrations-and-database-transactions). SQLAlchemy support passes only the connection and uses Core; sessions and factories stay in production. Other stacks use equivalent low-level APIs. If missing, request separate authorization for a general production seam, never a test-only provider.
 
-For an explicitly enabled concurrency contract, do not bind participants to that ordinary outer connection. A private concurrency environment fixture gives each production-composed participant its own normal committing connection and supplies separately named typed concurrency repositories for committed arrange/read/cleanup operations. Tests receive only those purposeful repositories and public clients, never engines, connection factories, transactions, or ORM sessions. All ordinary fixtures keep the shared rollback binding.
+Only enabled authoritative races use independent committing participants via private fixtures. Provide separately named committed repositories **only with direct access**. Public access never permits test repositories, including concurrent cases. Never expose database machinery.
 
-For in-process targets the synthetic ASGI `base_url` never opens a socket. Never start Uvicorn/Gunicorn, bind a port, or call localhost for the application under test.
+In-process HTTP/WebSocket transports use synthetic addresses, no servers, ports or localhost. Hide ASGI queues/tasks behind generic transport accepting explicit protocol and route inputs. Return expected handshake denial as a typed value, not an empty context under `pytest.raises`. Live-session adapters may raise on unexpected denial.
 
-Apply the same in-process rule to WebSockets. Keep raw ASGI queue/task mechanics in a generic transport module that accepts route and protocol inputs explicitly, then expose component-level handshake/session clients through the owning API surface. Expected pre-upgrade denial is a typed value returned by a handshake probe; do not require `pytest.raises` around an empty `async with ...: pass` block. A live-session context manager may raise a clear adapter exception when a test that requires acceptance is unexpectedly denied.
-
-Every in-process async transport/runner adapter waits on both sides of its completion protocol. When expecting the next frame/event, race that queue read against completion of the application/runner task and propagate the original task exception if it finishes first. Cancel and await only the losing internal wait task during cleanup. Never add a wall-clock timeout to mask missing completion.
+Race each in-process event/frame wait against application/runner task completion. Propagate original task failures; cancel and await only losing internal waits, never mask missing completion with timeouts.
 
 ## Worker, job, and consumer composition
 
 For external execution invoke the deployed command, scheduler, job or broker route through a domain runner or Publisher. Require a supported completion signal and no competing consumer. Do not recreate the handler graph, drive internal entrypoints or assume an in-process delivery hook. See [environment lifecycle](infrastructure.md#environment-lifecycle) for CLI safeguards.
 
-For in-process execution give every non-HTTP runtime one production-owned public composition boundary analogous to `create_app(...)`. The boundary builds the real handler registry, production sessions, broker adapters, and internal runtime from explicit public configuration and injected case resources. Test support may invoke the returned public process-one/handle/run-once capability, but it never assembles the registry or handler graph itself.
+In process invoke a production-owned composition API analogous to `create_app` with public configuration, case resources and ordinary outer rollback binding. Production constructs handlers, registry, sessions, broker adapters and runtime. Use its public process-one/handle/run-once capability. Never inspect application state, obtain session factories, recreate dispatch mappings or instantiate internals.
 
-For ordinary in-process database cases pass the outer test rollback binding into this boundary—for SQLAlchemy, the `Connection`/`AsyncConnection`. Production code may create and use its normal ORM sessions internally. Never read `_application.state.*`, retrieve or pass a production session factory, instantiate an internal handler/runtime directly, or reproduce the task-type-to-handler mapping in tests.
+Publish one independently encoded message via the real broker route. Prefer production consumption; if the boundary takes a delivery, a private DeliverySource hands it over unacknowledged. Expose only domain methods to tests.
 
-For an incoming-message contract, the test-owned Publisher sends one independently encoded message through the real broker route. Prefer a composed production run-once/process-one boundary that consumes from that route itself. If the supported boundary accepts an unacknowledged delivery, a private DeliverySource retrieves and hands it over. The test sees only a domain client method such as `process_delete(...)`, never the raw delivery, channel, queue, runtime, handler, or registry.
-
-If a suitable boundary does not exist, report the blocker and request separate authorization to add or refactor a general production composition API used by the real entrypoint. Never infer permission from the testing task, add a process/handle path reachable only by tests, reach into application state, or import implementation classes.
+If missing, report the blocker and request separate authorization for a general boundary used by the real entrypoint. No test-only paths.
 
 ## Reusable clients and runtimes
 
-Do not repeat identical behavior-independent preparation in every test. Hoist only stateless or immutable machinery—application/client/transport factories, worker/job/consumer runner factories, signers, compiled base configuration, connection pools, and administration clients—into private session-scoped fixtures.
+When optimizing fixture lifetimes or shared setup, apply [suite performance](performance.md).
 
-Use the widest safe scope:
+Share immutable or stateless bootstrap at session scope: factories, signers, base settings, safe pools and administration clients. Share prepared instances only if unable to retain case state. Bind thin function-scoped facades to current transactions, settings and namespaces; reset mutable surfaces in teardown. Isolate entire actors/runtimes when mutated, under lifecycle test or configured incompatibly.
 
-- make the prepared object itself session-scoped only when it cannot retain any case state;
-- when it retains cookies, credentials, actors, mutable headers, transaction handles, case configuration, test-owned observation bindings, jobs, collected messages, or other case state, keep only its expensive immutable factory/bootstrap session-scoped;
-- expose a thin function-scoped public fixture that binds the shared bootstrap to the current `_database_transaction`, derived `settings`, isolated namespace, or per-case state and resets any mutable surface in teardown;
-- create a fully isolated function-scoped actor/runtime only when the case mutates that actor/runtime, tests its creation/lifecycle, or requires behavior-affecting configuration incompatible with the shared instance.
+Keep persisted identities, sessions, credentials, cookies, headers, mutable clients/workers, jobs, observers and messages function-scoped. Prepare baseline once via repositories with direct access; public mode allows minimal necessary public prerequisites like login (never login to test login).
 
-Persisted identities/actors, authorization sessions and credentials, Redis sessions, mutable clients, workers/consumers, prepared jobs, and baseline application records are case state and remain function-scoped inside the current transaction or isolated namespace. With direct access prepare them once per test through repositories and fixtures, never by invoking neighboring operations. With public access a private fixture may invoke a necessary public prerequisite such as login once and reuse its result. Do not exercise login as setup when login itself is under test.
-
-Maximize the scope of stateless preparation, not necessarily the scope of the fixture requested by a test. A cheap function-scoped facade over a session-scoped factory/bootstrap is preferable to repeating expensive construction or leaking mutable state between cases.
-
-Preserve every bootstrap value needed by a downstream fixture or test consumer. If authorization preparation creates a user, session, credentials, cookie, or related resource that consumers need, return them together as one focused immutable typed context. All dependent fixtures project those cached values; none re-query the database/cache merely to recover already-known setup data. Disposable intermediates need not be exposed:
+Reuse all needed setup records and stable handles via private immutable typed contexts. Omit unused intermediates. Example for direct access:
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -317,18 +242,14 @@ def authorized_user(_authorized_context: AuthorizedContext) -> UserRecord:
     return _authorized_context.user
 
 
-@pytest_asyncio.fixture(scope="function", loop_scope="session")
-async def authorized_api_client(_application, _authorized_context):
-    async with open_authorized_api_client(
-        _application,
-        _authorized_context.credentials,
-    ) as client:
-        yield client
+@pytest.fixture(scope="function")
+def authorized_session_id(_authorized_context: AuthorizedContext) -> UUID:
+    return _authorized_context.session_id
 ```
 
-Pytest caches `_authorized_context` once for the test, so a test requesting the client, user, credentials, or session identifier receives the exact values used during authorization with no extra storage call. Apply the same pattern to workers, consumers, admin clients, prepared jobs, tenants, buckets, and similar fixture graphs. Preserve every stable handle that a later arrange step reasonably needs; never scan a database/cache/index merely to reconstruct one. Re-read through a repository when a later setup step or the tested operation may have changed persisted state, or when current persisted state is itself the artifact under assertion.
+Project cached values into clients, workers and other consumers. Re-read only potentially changed state or observed artifacts. Use named typed fields for internal results, never positional tuples, string-key bags or synthetic assertion aggregates. Natural mappings like JSON, headers and overrides remain dictionaries.
 
-Fixture contexts and helper results use named typed fields. Prefer frozen dataclasses or focused DTOs; do not return `dict[str, object]` or positional tuples for internal multi-value results. This context models cohesive preparation and is not a synthetic assertion aggregate. Dictionaries remain correct for natural mapping contracts such as JSON payloads, headers, settings overrides, and raw external wire bodies.
+The same context can supply `_authorized_context.credentials` to an independent authorized-client factory. Tests requesting both an actor and a client must receive the identity used to authenticate, without extra queries. Keep this baseline distinct from a case-specific transition such as revocation.
 
 ## One async runtime
 
@@ -355,8 +276,6 @@ Use session scope for the single async loop when applicable, immutable base conf
 
 Use function scope for derived settings, database transactions, repositories, persisted actors and credentials, generated records, prepared jobs, queue bindings/collectors, Redis/S3 case namespaces, external network interceptors/Services, and every application/client/worker/consumer/runtime layer that captures or mutates those values. Split stable session factories/bootstrap from this thin case binding instead of rebuilding the whole stack.
 
-Verify effective lifecycle through the fixture dependency graph and the factories/context managers it calls, not decorators alone. Record the scoped resource -> owner -> setup/use/cleanup path in review evidence: session-owned database creation and migration/reversal must not be repeated by a function-scoped application factory; ordinary cases bind only their rollback boundary and mutable state. A session-scoped factory that provisions a database on every call is still per-case provisioning. Verify the loop/runtime used by those paths as well. Keep this evidence transient; do not add a project lifecycle registry or promote mutable applications to session scope to satisfy it. The complete infrastructure lifecycle remains in [infrastructure.md](infrastructure.md#environment-lifecycle).
+Trace effective resource → owner → setup/use/cleanup and runtime through fixture graphs, factories and context managers. Keep review evidence transient. A session factory provisioning databases per call still violates [session lifecycle](infrastructure.md#environment-lifecycle); do not promote mutable apps to compensate.
 
-A TestClass may reuse immutable expensive composition at class scope. Each method still receives a newly prepared function-scoped case context containing its own invocation result and all assertions for that complete case. Never share a mutable record, credential, message, transaction, response, or produced artifact across methods.
-
-Use `yield` plus `finally` for symmetric cleanup. Avoid autouse fixtures unless every test in that scope requires the behavior. Fixtures never hide the operation under test or its assertions.
+Use guaranteed `yield`/`finally` cleanup. Reserve autouse for universal requirements in scope. Fixtures never assert test outcomes. Only a [TestClass case fixture](contracts.md#testclass-exception) may perform the tested invocation: arrange and invoke once per method at function scope, returning the result for complete assertions in that method. Share only immutable expensive class composition, never case data, transactions, credentials, responses or artifacts.

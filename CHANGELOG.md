@@ -6,6 +6,51 @@ apply only relevant migrations without rerunning a full suite audit.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-20
+
+### Changed
+
+- Bundled Python scripts now require Python 3.11+ and use standard-library
+  `tomllib`. The application and its tests keep their own Python requirements.
+- Choose preservation, focused evidence or full scenario reconciliation by
+  objective. Keep applicability notes internal; upgrade questions preview only.
+- Lint and audit accept confirmed temporary policy without overriding project
+  settings. Check installed enhanced versions, scope messaging and WebSocket
+  detection to the suite, retain nested owners and allow class-local helpers.
+  Rerun affected checks; no project configuration migration required.
+- Clarify public concurrency, class fixtures and atomic bulk assertions.
+- Separate requirements, test authority and execution in coverage reports.
+  Check competing interpretations, hidden prerequisites and paginated order.
+- Define safe infrastructure reuse, performance comparisons and the
+  [final suite run](references/performance.md#final-run).
+
+### Existing-project actions
+
+#### PBB-MIG-TOOL-PYTHON-01 — Check the analysis interpreter
+
+If existing commands run plugin scripts on Python below 3.11, select a
+compatible tooling interpreter and verify discovery and lint there. Report
+missing runtimes instead of installing one without consent. Skip compatible
+commands. Do not raise the project's Python floor, change its pytest runtime
+or remove existing dependencies just to update the plugin.
+
+#### PBB-MIG-EXCLUSION-CONTROL-01 — Check exclusion evidence
+
+Only for existing filter tests where returning no results would incorrectly
+pass, include an eligible control and assert successful exact selection
+when the contract promises it. Skip already distinguishing cases and legitimate
+empty results. Run affected nodes; do not broaden into a suite rewrite or
+change production.
+
+#### PBB-MIG-KNOWN-DEFECTS-01 — Revalidate expected failures
+
+For existing contract cases marked `xfail`, verify [known defect](references/reconciliation.md#known-defects)
+evidence on the current implementation. Skip compliant cases. Within authorized
+owners, remove fixed exemptions and rerun the original checks; narrow remaining
+ones only with explicit approval and a matching reproduction. Report unresolved
+cases and missing permissions. Do not weaken assertions, copy exemptions across
+targets or change production. No matching cases means no migration.
+
 ## [0.16.0] - 2026-12-20
 
 ### Changed
@@ -1302,7 +1347,8 @@ No project-file migration was required.
 - The shared black-box pytest policy, project onboarding, fallback discovery,
   and deterministic auditor.
 
-[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/ave-satan/pytest-blackbox-skill/compare/v0.13.0...v0.14.0

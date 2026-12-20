@@ -108,6 +108,8 @@ dependency_group = "dev-ai"
 
 The key's presence enables the capability and names its destination; do not add a second boolean flag. For a new project, propose `dev-ai`. If a mature project already has a clearly dedicated AI/agent-tooling dependency group, show the evidence and offer to reuse it. Never silently select the general runtime, default, `dev`, test, or lint group. If the project's package manager cannot represent a separate named group, report that limitation and ask for a coherent alternative instead of falling back.
 
+Before enabling enhanced analysis, confirm that the project can provide a managed Python 3.11+ environment for the plugin scripts. Otherwise report the limitation and use a separate compatible interpreter for fallback without changing the project's Python requirement.
+
 Enabling this capability installs the baseline enhanced analysis toolchain documented in [tooling.md](tooling.md): Ruff, Packaging, PathSpec, and TOMLKit. This is a fixed capability implementation, not a speculative test dependency. Use the project-native package-manager command so the group, environment, and lockfile are updated coherently; then rerun discovery in auto mode. For later workflow-specific dependencies:
 
 1. Confirm that `dependency_group` is active and identify the owning `pyproject.toml`.
@@ -188,17 +190,9 @@ When discovery finds a policy-scopable surface:
 
 ## Read-only discovery
 
-Distinguish the safe scan from persistent onboarding. When review, audit, or
-lint enters discovery automatically because policy is missing, scan read-only
-and explicitly confirm only temporary material D/coverage choices needed for
-that evaluation (especially concurrency and internal operator SSR depth/selected
-workflows). Report missing configuration and the temporary boundary as a
-limitation, then return to the assessment. Do not write configuration,
-install packages, or require persistent onboarding to finish assessment. An
-explicit full audit still needs confirmed onboarding before corrections;
-temporary evaluation choices alone do not authorize edits. Invalid policy
-still fails closed: report it and propose a separate exact minimal repair, not
-an automatic temporary override or replacement defaults.
+If policy is missing, deterministic lint uses disclosed defaults unless temporary choices were supplied. For semantic assessment scan safely and confirm only material choices (e.g. concurrency and SSR workflows). Do not require persistent onboarding, offer installs or edit the project. Corrections require confirmed onboarding. Invalid configuration always fails closed: propose the smallest repair separately.
+
+For confirmed temporary choices use a disposable TOML file outside the project with the standard `[tool.pytest-blackbox]` section. Pass [--temporary-policy](tooling.md#running-checks) and clean up afterward. Never include dependency_group, secrets or overrides of existing policy. If no temporary file is permitted, disclose that the CLI uses defaults and manually reconcile differences including conditional checks; do not claim it applied those choices.
 
 User-requested onboarding/refresh follows the confirmed exact-patch workflow
 in [discover](../skills/discover/SKILL.md), including the explicit managed
@@ -210,7 +204,7 @@ authorization as well as policy confirmation/opt-in.
 
 Run `scripts/discover_project.py <project-root>` when `[tool.pytest-blackbox]` is absent or the user requests a refresh. The script inspects filenames, Python imports, dependency declarations, pytest settings, and existing test layout without importing project code. Auto mode uses the bundled fallback until the O capability is enabled and its toolchain is available; enhanced mode then adds library-backed requirement parsing, package-manager evidence, and gitignore-aware file evidence without weakening the safety boundary.
 
-Run the bundled scripts with an interpreter new enough to parse the project's Python syntax. They use stdlib `tomllib` on Python 3.11+ and fall back to the `tomli` backport on older Python. If neither is available they stop policy parsing with a clear diagnostic rather than installing a dependency or mutating the environment. When any scanned Python file cannot be parsed, discovery reports representative paths, returns a failing status, and withholds the policy proposal until rerun with a compatible interpreter.
+Run plugin scripts with Python 3.11+ capable of parsing the project's syntax. Fallback uses only the standard library, including `tomllib`. For a Python 3.10 project use a separate compatible interpreter for discovery and keep pytest on the project runtime. If any scanned file cannot be parsed, discovery reports representative paths, fails and withholds the proposal until rerun with a compatible interpreter.
 
 Discovery must not:
 
@@ -224,7 +218,7 @@ Discovery reports existing named dependency groups and proposes `dependency_grou
 
 The bundled scanner skips common secret-bearing Python filenames such as `credentials.py`, `secrets.py`, `tokens.py`, `keys.py`, and `private_keys.py`; it never prints source contents. If a project uses another sensitive naming convention, exclude that location from the scan or inspect it manually rather than broadening automated reads.
 
-Treat output as evidence and a proposal, not authority. Show ambiguous facts and confidence. Ask only about material choices that cannot be inferred safely, then show the exact patch. When the existing policy is invalid, fail closed and withhold a replacement proposal until the listed errors are repaired; never reset unrelated valid choices to defaults. Because stdlib `tomllib` is read-only, let the agent apply the confirmed minimal patch so existing formatting and comments remain intact.
+Treat output as evidence and a proposal, not authority. Show ambiguous facts and confidence. For persistent onboarding, confirm required choices and show the exact patch. When the existing policy is invalid, fail closed and withhold a replacement proposal until the listed errors are repaired; never reset unrelated valid choices to defaults. Because stdlib `tomllib` is read-only, let the agent apply the confirmed minimal patch so existing formatting and comments remain intact.
 
 If no `pyproject.toml` exists, offer either a minimal new file or temporary confirmed settings for the task. Never silently create the file.
 

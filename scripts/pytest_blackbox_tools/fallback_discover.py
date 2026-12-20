@@ -4,21 +4,13 @@ from __future__ import annotations
 
 import ast
 import json
+import tomllib
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
 from .models import Policy
-
-try:
-    import tomllib  # type: ignore[import-not-found]
-except ModuleNotFoundError:
-    try:
-        import tomli as tomllib  # type: ignore[import-not-found,no-redef]
-    except ModuleNotFoundError:
-        tomllib = None  # type: ignore[assignment]
-
 
 IGNORED_PARTS = {
     ".git",
@@ -68,8 +60,6 @@ def find_pyprojects(root: Path) -> tuple[Path | None, list[Path]]:
 def read_pyproject(path: Path | None) -> tuple[dict[str, Any], str | None]:
     if path is None:
         return {}, None
-    if tomllib is None:
-        return {}, "TOML parser unavailable; run with Python 3.11+ or install tomli"
     try:
         return tomllib.loads(path.read_text(encoding="utf-8")), None
     except (OSError, UnicodeError, ValueError) as error:
