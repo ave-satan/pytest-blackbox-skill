@@ -12,7 +12,7 @@
 - [Performance doubles](#performance-doubles)
 - [Test shape and assertions](#test-shape-and-assertions)
   - [Expected response builders](#expected-response-builders)
-  - [TestClass exception](#testclass-exception)
+- [TestClass exception](#testclass-exception)
 - [Naming and layering](#naming-and-layering)
 - [Parametrization](#parametrization)
 - [Validation](#validation)
@@ -188,7 +188,7 @@ Name by actual artifact even after direct import: `<contract>_body`, `<contract>
 
 Return one exact test-owned structure. Explicit variant overrides are fine; separate unrelated contracts rather than switching modes. No actual result input, production schemas/defaults/constants, state access, invocation or assertions.
 
-### TestClass exception
+## TestClass exception
 
 Default to module functions. With `prefer_test_classes = true`, recommend a pytest class when several complete cases can reuse materially expensive identical preparation safely. With `false`, do not recommend grouping or flag missed opportunities. Never create a class for one case or cosmetic grouping. Only immutable behavior-independent machinery may be class/session scoped. This restriction does not apply to ordinary support classes.
 

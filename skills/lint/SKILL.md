@@ -5,7 +5,7 @@ description: Run deterministic, machine-checkable pytest-blackbox policy diagnos
 
 # Lint Pytest Blackbox Tests
 
-Read the complete [shared policy](../../core/POLICY.md) and [running checks](../../references/tooling.md#running-checks). Run `../../scripts/lint_suite.py <project-root>` in auto mode unless fallback/enhanced is explicitly requested.
+Read [policy levels](../../core/POLICY.md#policy-levels), [policy lookup and missing configuration](../../core/POLICY.md#project-onboarding) and [running checks](../../references/tooling.md#running-checks). Use Python 3.11+ capable of parsing the scanned syntax. Invalid policy fails closed. Report errors without overriding it. Run `../../scripts/lint_suite.py <project-root>` in auto mode unless fallback/enhanced is explicitly requested.
 
 Pass named owning test paths through repeatable `--scope`; omit scope only for an explicitly project-wide lint pass. The checker still indexes the whole suite for cross-file evidence. With no policy, report default-mode limitations; do not ask for semantic choices, write config or install dependencies.
 
